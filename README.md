@@ -1,4 +1,4 @@
-# max
+# MAX
 
 مشروع Android Java أُنشئ بـ KlencodIDE.
 
