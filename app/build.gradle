@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace "com.max.calculator"
+    namespace "com.minhaj.app"
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.max.calculator"
+        applicationId "com.minhaj.app"
         minSdk 24
         targetSdk 34
         versionCode 1
