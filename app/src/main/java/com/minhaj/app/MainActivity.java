@@ -14,19 +14,22 @@ import java.util.Random;
 
 public class MainActivity extends Activity {
 
-    private final String[] grid = new String[9];
-    private final Button[] boxes = new Button[9];
+    private final String[] cells = new String[9];
+    private final Button[] buttons = new Button[9];
     private final Random random = new Random();
 
-    private boolean vsBot = true;
-    private String turn = "X";
-    private boolean over = false;
-    private int scoreX = 0;
-    private int scoreO = 0;
+    private String mySymbol = "O";
+    private String enemySymbol = "X";
+    private String currentTurn = "O";
+    private boolean vsBot = false;
+    private boolean gameOver = false;
 
-    private TextView statusText;
-    private TextView scoreText;
-    private Button modeBtn;
+    private int scoreO = 0;
+    private int scoreX = 0;
+
+    private TextView tvTurn;
+    private TextView tvScore;
+    private Button btnMode;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,202 +41,198 @@ public class MainActivity extends Activity {
         root.setPadding(24, 28, 24, 28);
 
         TextView title = new TextView(this);
-        title.setText("لعبة المربعات (O - X)");
+        title.setText("O - X (9 مربعات)");
         title.setTextColor(Color.WHITE);
         title.setTextSize(22);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
-        statusText = new TextView(this);
-        statusText.setTextColor(Color.YELLOW);
-        statusText.setTextSize(16);
-        statusText.setGravity(Gravity.CENTER);
-        statusText.setPadding(0, 12, 0, 6);
-        root.addView(statusText);
+        tvTurn = new TextView(this);
+        tvTurn.setTextColor(Color.YELLOW);
+        tvTurn.setTextSize(17);
+        tvTurn.setTypeface(Typeface.DEFAULT_BOLD);
+        tvTurn.setGravity(Gravity.CENTER);
+        tvTurn.setPadding(0, 12, 0, 6);
+        root.addView(tvTurn);
 
-        scoreText = new TextView(this);
-        scoreText.setTextColor(Color.WHITE);
-        scoreText.setTextSize(15);
-        scoreText.setGravity(Gravity.CENTER);
-        scoreText.setPadding(0, 0, 0, 16);
-        root.addView(scoreText);
+        tvScore = new TextView(this);
+        tvScore.setTextColor(Color.WHITE);
+        tvScore.setTextSize(15);
+        tvScore.setGravity(Gravity.CENTER);
+        tvScore.setPadding(0, 0, 0, 16);
+        root.addView(tvScore);
 
-        for (int r = 0; r < 3; r++) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
+        // 3 صفوف × 3 أعمدة = 9 مربعات
+        for (int row = 0; row < 3; row++) {
+            LinearLayout rowLayout = new LinearLayout(this);
+            rowLayout.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, 190);
-            if (r > 0) {
+            if (row > 0) {
                 rowParams.topMargin = 10;
             }
 
-            for (int c = 0; c < 3; c++) {
-                final int idx = r * 3 + c;
-                Button box = new Button(this);
-                box.setText("");
-                box.setTextSize(28);
-                box.setTypeface(Typeface.DEFAULT_BOLD);
-                box.setTextColor(Color.WHITE);
-                box.setBackgroundColor(Color.DKGRAY);
-                box.setOnClickListener(new View.OnClickListener() {
+            for (int col = 0; col < 3; col++) {
+                final int index = row * 3 + col;
+                Button btn = new Button(this);
+                btn.setText("");
+                btn.setTextSize(30);
+                btn.setTypeface(Typeface.DEFAULT_BOLD);
+                btn.setTextColor(Color.WHITE);
+                btn.setBackgroundColor(Color.DKGRAY);
+                btn.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        onBoxClick(idx);
+                        onSquareClick(index);
                     }
                 });
 
-                LinearLayout.LayoutParams boxParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
                         0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-                if (c > 0) {
-                    boxParams.leftMargin = 10;
+                if (col > 0) {
+                    btnParams.leftMargin = 10;
                 }
-                row.addView(box, boxParams);
-                boxes[idx] = box;
+                rowLayout.addView(btn, btnParams);
+                buttons[index] = btn;
             }
-            root.addView(row, rowParams);
+            root.addView(rowLayout, rowParams);
         }
 
-        LinearLayout bottomBar = new LinearLayout(this);
-        bottomBar.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout bottomRow = new LinearLayout(this);
+        bottomRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams bottomParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         bottomParams.topMargin = 20;
 
-        modeBtn = new Button(this);
-        modeBtn.setTextColor(Color.WHITE);
-        modeBtn.setBackgroundColor(Color.BLUE);
-        modeBtn.setOnClickListener(new View.OnClickListener() {
+        btnMode = new Button(this);
+        btnMode.setTextColor(Color.WHITE);
+        btnMode.setBackgroundColor(Color.BLUE);
+        btnMode.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 vsBot = !vsBot;
-                updateModeText();
-                startNewRound();
+                updateModeLabel();
+                resetRound();
             }
         });
-        LinearLayout.LayoutParams mParams = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        mParams.rightMargin = 10;
-        bottomBar.addView(modeBtn, mParams);
+        modeParams.rightMargin = 10;
+        bottomRow.addView(btnMode, modeParams);
 
-        Button resetBtn = new Button(this);
-        resetBtn.setText("جولة جديدة");
-        resetBtn.setTextColor(Color.WHITE);
-        resetBtn.setBackgroundColor(Color.RED);
-        resetBtn.setOnClickListener(new View.OnClickListener() {
+        Button btnNewRound = new Button(this);
+        btnNewRound.setText("جولة جديدة");
+        btnNewRound.setTextColor(Color.WHITE);
+        btnNewRound.setBackgroundColor(Color.RED);
+        btnNewRound.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startNewRound();
+                resetRound();
             }
         });
-        bottomBar.addView(resetBtn, new LinearLayout.LayoutParams(
+        bottomRow.addView(btnNewRound, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        root.addView(bottomBar, bottomParams);
+        root.addView(bottomRow, bottomParams);
 
         setContentView(root);
-        updateModeText();
-        startNewRound();
+        updateModeLabel();
+        resetRound();
     }
 
-    private void updateModeText() {
-        modeBtn.setText(vsBot ? "ضد روبوت" : "لاعبان");
+    private void updateModeLabel() {
+        btnMode.setText(vsBot ? "ضد روبوت" : "لاعبان (O / X)");
     }
 
-    private void startNewRound() {
+    private void resetRound() {
         for (int i = 0; i < 9; i++) {
-            grid[i] = "";
-            if (boxes[i] != null) {
-                boxes[i].setText("");
-                boxes[i].setTextColor(Color.WHITE);
+            cells[i] = "";
+            if (buttons[i] != null) {
+                buttons[i].setText("");
+                buttons[i].setTextColor(Color.WHITE);
             }
         }
-        over = false;
-        turn = "X";
-        updateInfo(vsBot ? "دورك (X)" : "الدور: X");
+        gameOver = false;
+        currentTurn = mySymbol; // يبدأ بـ O
+        updateStatus("الدور الآن: " + currentTurn);
+        updateScore();
     }
 
-    private void onBoxClick(int idx) {
-        if (over || idx < 0 || idx >= 9 || !"".equals(grid[idx])) {
+    private void onSquareClick(int idx) {
+        if (gameOver || idx < 0 || idx >= 9 || !"".equals(cells[idx])) {
             return;
         }
 
         if (vsBot) {
-            if (!"X".equals(turn)) return;
-            putSymbol(idx, "X");
-            if (!over && "O".equals(turn)) {
-                int botMove = pickBotMove();
-                if (botMove != -1) {
-                    putSymbol(botMove, "O");
+            if (!mySymbol.equals(currentTurn)) return;
+            markSquare(idx, mySymbol);
+            if (!gameOver && enemySymbol.equals(currentTurn)) {
+                int botIdx = chooseBotSquare();
+                if (botIdx != -1) {
+                    markSquare(botIdx, enemySymbol);
                 }
             }
         } else {
-            putSymbol(idx, turn);
+            markSquare(idx, currentTurn);
         }
     }
 
-    private void putSymbol(int idx, String sym) {
-        grid[idx] = sym;
-        boxes[idx].setText(sym);
-        boxes[idx].setTextColor("X".equals(sym) ? Color.RED : Color.CYAN);
+    private void markSquare(int idx, String symbol) {
+        cells[idx] = symbol;
+        buttons[idx].setText(symbol);
+        buttons[idx].setTextColor("O".equals(symbol) ? Color.CYAN : Color.RED);
 
         String winner = checkWinner();
         if (!"".equals(winner)) {
-            over = true;
-            if ("X".equals(winner)) scoreX++;
-            else scoreO++;
-            updateInfo(vsBot
-                    ? ("X".equals(winner) ? "فزت أنت (X)!" : "فاز الروبوت (O)!")
-                    : ("الفائز: " + winner));
+            gameOver = true;
+            if ("O".equals(winner)) scoreO++;
+            else scoreX++;
+            updateScore();
+            updateStatus("الفائز: " + winner);
             return;
         }
 
         if (isBoardFull()) {
-            over = true;
-            updateInfo("تعادل!");
+            gameOver = true;
+            updateStatus("تعادل!");
             return;
         }
 
-        turn = "X".equals(sym) ? "O" : "X";
-        updateInfo(vsBot
-                ? ("X".equals(turn) ? "دورك (X)" : "دور الروبوت (O)")
-                : ("الدور: " + turn));
+        currentTurn = "O".equals(symbol) ? enemySymbol : mySymbol;
+        updateStatus("الدور الآن: " + currentTurn);
     }
 
-    private int pickBotMove() {
+    private int chooseBotSquare() {
         for (int i = 0; i < 9; i++) {
-            if ("".equals(grid[i])) {
-                grid[i] = "O";
-                boolean win = "O".equals(getWinner());
-                grid[i] = "";
+            if ("".equals(cells[i])) {
+                cells[i] = enemySymbol;
+                boolean win = enemySymbol.equals(checkWinner());
+                cells[i] = "";
                 if (win) return i;
             }
         }
 
         for (int i = 0; i < 9; i++) {
-            if ("".equals(grid[i])) {
-                grid[i] = "X";
-                boolean danger = "X".equals(getWinner());
-                grid[i] = "";
-                if (danger) return i;
+            if ("".equals(cells[i])) {
+                cells[i] = mySymbol;
+                boolean block = mySymbol.equals(checkWinner());
+                cells[i] = "";
+                if (block) return i;
             }
         }
 
-        if ("".equals(grid[4])) return 4;
+        if ("".equals(cells[4])) return 4;
 
-        int[] emptyList = new int[9];
+        int[] free = new int[9];
         int count = 0;
         for (int i = 0; i < 9; i++) {
-            if ("".equals(grid[i])) {
-                emptyList[count++] = i;
+            if ("".equals(cells[i])) {
+                free[count++] = i;
             }
         }
         if (count == 0) return -1;
-        return emptyList[random.nextInt(count)];
-    }
-
-    private String getWinner() {
-        return checkWinner();
+        return free[random.nextInt(count)];
     }
 
     private String checkWinner() {
@@ -246,8 +245,8 @@ public class MainActivity extends Activity {
             int a = lines[i][0];
             int b = lines[i][1];
             int c = lines[i][2];
-            if (!"".equals(grid[a]) && grid[a].equals(grid[b]) && grid[a].equals(grid[c])) {
-                return grid[a];
+            if (!"".equals(cells[a]) && cells[a].equals(cells[b]) && cells[a].equals(cells[c])) {
+                return cells[a];
             }
         }
         return "";
@@ -255,17 +254,18 @@ public class MainActivity extends Activity {
 
     private boolean isBoardFull() {
         for (int i = 0; i < 9; i++) {
-            if ("".equals(grid[i])) return false;
+            if ("".equals(cells[i])) return false;
         }
         return true;
     }
 
-    private void updateInfo(String status) {
-        if (statusText != null) {
-            statusText.setText(status);
-        }
-        if (scoreText != null) {
-            scoreText.setText("X: " + scoreX + "  |  O: " + scoreO);
+    private void updateStatus(String text) {
+        if (tvTurn != null) tvTurn.setText(text);
+    }
+
+    private void updateScore() {
+        if (tvScore != null) {
+            tvScore.setText("O: " + scoreO + "  |  X: " + scoreX);
         }
     }
 }
