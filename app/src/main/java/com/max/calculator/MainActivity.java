@@ -12,6 +12,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -29,8 +30,6 @@ import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
-
-import androidx.core.content.FileProvider;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -559,7 +558,11 @@ public class MainActivity extends Activity {
 
         pdfDocument.finishPage(page);
 
-        File outDir = new File(getCacheDir(), "pdfs");
+        File baseDir = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+        if (baseDir == null) {
+            baseDir = getFilesDir();
+        }
+        File outDir = new File(baseDir, "pdfs");
         if (!outDir.exists() && !outDir.mkdirs()) {
             pdfDocument.close();
             Toast.makeText(this, "تعذر إنشاء مجلد PDF", Toast.LENGTH_SHORT).show();
@@ -579,14 +582,14 @@ public class MainActivity extends Activity {
         pdfDocument.close();
 
         try {
-            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", pdfFile);
+            Uri uri = Uri.fromFile(pdfFile);
             Intent shareIntent = new Intent(Intent.ACTION_SEND);
             shareIntent.setType("application/pdf");
             shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
             shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(shareIntent, "مشاركة ملف PDF"));
         } catch (Exception e) {
-            Toast.makeText(this, "تم إنشاء الملف: " + pdfFile.getAbsolutePath(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "تم حفظ الملف: " + pdfFile.getAbsolutePath(), Toast.LENGTH_LONG).show();
         }
     }
 
