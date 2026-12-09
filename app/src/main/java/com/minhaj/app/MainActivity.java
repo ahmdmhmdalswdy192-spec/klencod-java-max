@@ -43,34 +43,34 @@ public class MainActivity extends Activity {
     private static final int DIR_NORTH = 2;
     private static final int DIR_SOUTH = 3;
 
-    private static class Tile {
-        final int a;
-        final int b;
+    public static class Tile {
+        public final int a;
+        public final int b;
 
-        Tile(int a, int b) {
+        public Tile(int a, int b) {
             this.a = a;
             this.b = b;
         }
 
-        boolean isDouble() {
+        public boolean isDouble() {
             return a == b;
         }
 
-        int pips() {
+        public int pips() {
             return a + b;
         }
 
-        boolean matches(int val) {
+        public boolean matches(int val) {
             return a == val || b == val;
         }
     }
 
-    private static class PlacedTile {
-        final int left;
-        final int right;
-        final int dir;
+    public static class PlayedTile {
+        public final int left;
+        public final int right;
+        public final int dir;
 
-        PlacedTile(int left, int right, int dir) {
+        public PlayedTile(int left, int right, int dir) {
             this.left = left;
             this.right = right;
             this.dir = dir;
@@ -81,10 +81,10 @@ public class MainActivity extends Activity {
     private final List<Tile> playerHand = new ArrayList<Tile>();
     private final List<Tile> botHand = new ArrayList<Tile>();
 
-    private final List<PlacedTile> westChain = new ArrayList<PlacedTile>();
-    private final List<PlacedTile> eastChain = new ArrayList<PlacedTile>();
-    private final List<PlacedTile> northChain = new ArrayList<PlacedTile>();
-    private final List<PlacedTile> southChain = new ArrayList<PlacedTile>();
+    private final List<PlayedTile> westChain = new ArrayList<PlayedTile>();
+    private final List<PlayedTile> eastChain = new ArrayList<PlayedTile>();
+    private final List<PlayedTile> northChain = new ArrayList<PlayedTile>();
+    private final List<PlayedTile> southChain = new ArrayList<PlayedTile>();
 
     private final Handler handler = new Handler();
     private final Random random = new Random();
@@ -929,26 +929,26 @@ public class MainActivity extends Activity {
             float stepV = dpFloat(48f);
 
             float curX = cx;
-            for (PlayedTile pt : eastChain) {
-                drawHorizontalTile(canvas, pt, curX, cy);
+            for (int i = 0; i < eastChain.size(); i++) {
+                drawHorizontalTile(canvas, eastChain.get(i), curX, cy);
                 curX += stepH;
             }
 
             curX = cx - stepH;
-            for (PlayedTile pt : westChain) {
-                drawHorizontalTile(canvas, pt, curX, cy);
+            for (int i = 0; i < westChain.size(); i++) {
+                drawHorizontalTile(canvas, westChain.get(i), curX, cy);
                 curX -= stepH;
             }
 
             float curY = cy - stepV;
-            for (PlayedTile pt : northChain) {
-                drawVerticalTile(canvas, pt, cx, curY);
+            for (int i = 0; i < northChain.size(); i++) {
+                drawVerticalTile(canvas, northChain.get(i), cx, curY);
                 curY -= stepV;
             }
 
             curY = cy + stepV;
-            for (PlayedTile pt : southChain) {
-                drawVerticalTile(canvas, pt, cx, curY);
+            for (int i = 0; i < southChain.size(); i++) {
+                drawVerticalTile(canvas, southChain.get(i), cx, curY);
                 curY += stepV;
             }
 
