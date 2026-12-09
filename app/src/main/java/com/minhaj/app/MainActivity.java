@@ -4,8 +4,10 @@ import android.app.Activity;
 import android.content.pm.ActivityInfo;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -13,6 +15,7 @@ import android.os.Handler;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -26,90 +29,81 @@ import java.util.Random;
 
 public class MainActivity extends Activity {
 
-    private static final int BG_DARK = 0xFF090D16;
-    private static final int SURFACE = 0xFF111827;
-    private static final int TABLE_GREEN = 0xFF0B2920;
-    private static final int TABLE_BORDER = 0xFF1F5C4A;
+    private static final int GOAL_SCORE = 200;
+
+    private static final int NAVY_DARK = 0xFF040D21;
+    private static final int NAVY_MID = 0xFF0A2351;
+    private static final int NAVY_GLOW = 0xFF143D8A;
+    private static final int PANEL_BG = 0xFF081736;
+    private static final int PANEL_BORDER = 0xFF1E40AF;
+
     private static final int ACCENT_BLUE = 0xFF2563EB;
     private static final int ACCENT_GREEN = 0xFF16A34A;
     private static final int ACCENT_AMBER = 0xFFD97706;
-    private static final int ACCENT_PURPLE = 0xFF7C3AED;
     private static final int ACCENT_RED = 0xFFDC2626;
     private static final int TEXT_MAIN = 0xFFF8FAFC;
-    private static final int TEXT_MUTED = 0xFF94A3B8;
+    private static final int TEXT_MUTED = 0xFF93C5FD;
 
-    private static final int DIR_WEST = 0;
-    private static final int DIR_EAST = 1;
-    private static final int DIR_NORTH = 2;
-    private static final int DIR_SOUTH = 3;
+    private static class Tile {
+        final int a;
+        final int b;
 
-    public static class Tile {
-        public final int a;
-        public final int b;
-
-        public Tile(int a, int b) {
+        Tile(int a, int b) {
             this.a = a;
             this.b = b;
         }
 
-        public boolean isDouble() {
+        boolean isDouble() {
             return a == b;
         }
 
-        public int pips() {
+        int pips() {
             return a + b;
         }
 
-        public boolean matches(int val) {
+        boolean matches(int val) {
             return a == val || b == val;
         }
     }
 
-    public static class PlayedTile {
-        public final int left;
-        public final int right;
-        public final int dir;
+    private static class PlayedTile {
+        final int left;
+        final int right;
 
-        public PlayedTile(int left, int right, int dir) {
+        PlayedTile(int left, int right) {
             this.left = left;
             this.right = right;
-            this.dir = dir;
+        }
+
+        boolean isDouble() {
+            return left == right;
         }
     }
 
     private final List<Tile> boneyard = new ArrayList<Tile>();
     private final List<Tile> playerHand = new ArrayList<Tile>();
     private final List<Tile> botHand = new ArrayList<Tile>();
-
-    private final List<PlayedTile> westChain = new ArrayList<PlayedTile>();
-    private final List<PlayedTile> eastChain = new ArrayList<PlayedTile>();
-    private final List<PlayedTile> northChain = new ArrayList<PlayedTile>();
-    private final List<PlayedTile> southChain = new ArrayList<PlayedTile>();
+    private final List<PlayedTile> chain = new ArrayList<PlayedTile>();
 
     private final Handler handler = new Handler();
     private final Random random = new Random();
 
-    private int westEnd = -1;
-    private int eastEnd = -1;
-    private int northEnd = -1;
-    private int southEnd = -1;
-
+    private int leftEnd = -1;
+    private int rightEnd = -1;
     private boolean playerTurn = true;
     private boolean roundOver = false;
-    private int selectedIndex = -1;
-    private boolean landscapeMode = true;
+    private int pendingTileIndex = -1;
 
     private int playerScore = 0;
     private int botScore = 0;
 
-    private TextView tvScores;
+    private TextView tvScoreboard;
+    private TextView tvGoal;
     private TextView tvStatus;
-    private TextView tvCounts;
     private LinearLayout handContainer;
-    private LinearLayout dirChoiceBar;
+    private LinearLayout sideChoiceBar;
     private Button btnDrawOrPass;
-    private Button btnRotate;
-    private BoardCanvas boardCanvas;
+    private DominoStageView stageView;
 
     private int dp(int val) {
         return Math.round(val * getResources().getDisplayMetrics().density);
@@ -124,13 +118,13 @@ public class MainActivity extends Activity {
             case 1:
                 return 0xFFDC2626;
             case 2:
-                return 0xFF2563EB;
+                return 0xFF1D4ED8;
             case 3:
-                return 0xFF16A34A;
+                return 0xFF15803D;
             case 4:
-                return 0xFFD97706;
+                return 0xFFB45309;
             case 5:
-                return 0xFF7C3AED;
+                return 0xFF6D28D9;
             case 6:
                 return 0xFF0F172A;
             default:
@@ -143,200 +137,162 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         try {
-            getWindow().setStatusBarColor(BG_DARK);
-            getWindow().setNavigationBarColor(BG_DARK);
+            requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+            getWindow().setFlags(
+                    WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                    WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            getWindow().setStatusBarColor(NAVY_DARK);
+            getWindow().setNavigationBarColor(NAVY_DARK);
         } catch (Exception ignored) {
         }
 
-        applyOrientation(landscapeMode);
+        try {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        } catch (Exception ignored) {
+        }
 
+        buildUi();
+        startNewRound();
+    }
+
+    private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG_DARK);
-        root.setPadding(dp(8), dp(6), dp(8), dp(6));
+        root.setBackgroundColor(NAVY_DARK);
+        root.setPadding(dp(6), dp(4), dp(6), dp(4));
         setContentView(root);
 
-        LinearLayout topCard = new LinearLayout(this);
-        topCard.setOrientation(LinearLayout.HORIZONTAL);
-        topCard.setGravity(Gravity.CENTER_VERTICAL);
-        topCard.setPadding(dp(8), dp(5), dp(8), dp(5));
-        topCard.setBackground(makeRounded(SURFACE, 0xFF334155, 12, 1));
+        // شريط علوي رفيع وواضح شبيه بالصورة (نقاط + هدف + حالة)
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setPadding(dp(8), dp(3), dp(8), dp(3));
+        topBar.setBackground(makeRounded(PANEL_BG, PANEL_BORDER, 8, 1));
 
-        LinearLayout infoCol = new LinearLayout(this);
-        infoCol.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(
+        tvScoreboard = new TextView(this);
+        tvScoreboard.setTextColor(TEXT_MAIN);
+        tvScoreboard.setTextSize(11);
+        tvScoreboard.setTypeface(Typeface.DEFAULT_BOLD);
+        tvScoreboard.setTextDirection(View.TEXT_DIRECTION_RTL);
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        infoLp.rightMargin = dp(6);
-
-        tvScores = new TextView(this);
-        tvScores.setTextColor(TEXT_MAIN);
-        tvScores.setTextSize(13);
-        tvScores.setTypeface(Typeface.DEFAULT_BOLD);
-        tvScores.setTextDirection(View.TEXT_DIRECTION_RTL);
-        infoCol.addView(tvScores);
+        topBar.addView(tvScoreboard, sbLp);
 
         tvStatus = new TextView(this);
         tvStatus.setTextColor(0xFFFACC15);
-        tvStatus.setTextSize(12);
+        tvStatus.setTextSize(11);
         tvStatus.setTypeface(Typeface.DEFAULT_BOLD);
+        tvStatus.setGravity(Gravity.CENTER);
         tvStatus.setTextDirection(View.TEXT_DIRECTION_RTL);
-        infoCol.addView(tvStatus);
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f);
+        topBar.addView(tvStatus, stLp);
 
-        tvCounts = new TextView(this);
-        tvCounts.setTextColor(TEXT_MUTED);
-        tvCounts.setTextSize(11);
-        tvCounts.setTextDirection(View.TEXT_DIRECTION_RTL);
-        infoCol.addView(tvCounts);
+        tvGoal = new TextView(this);
+        tvGoal.setText("Goal: " + GOAL_SCORE);
+        tvGoal.setTextColor(TEXT_MUTED);
+        tvGoal.setTextSize(11);
+        tvGoal.setTypeface(Typeface.DEFAULT_BOLD);
+        tvGoal.setGravity(Gravity.END);
+        LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f);
+        topBar.addView(tvGoal, gLp);
 
-        topCard.addView(infoCol, infoLp);
+        LinearLayout.LayoutParams topLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        topLp.weight = 0f;
+        root.addView(topBar, topLp);
 
-        btnRotate = makeActionButton(landscapeMode ? "وضع طولي" : "بالعرض", ACCENT_PURPLE);
-        btnRotate.setOnClickListener(new View.OnClickListener() {
+        // طاولة اللعب الرئيسية بالخلفية الزرقاء واللاعبين والسلسلة
+        stageView = new DominoStageView(this);
+        LinearLayout.LayoutParams stgLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
+        stgLp.topMargin = dp(3);
+        stgLp.bottomMargin = dp(3);
+        root.addView(stageView, stgLp);
+
+        // اختيار يسار/يمين عند الحاجة فقط
+        sideChoiceBar = new LinearLayout(this);
+        sideChoiceBar.setOrientation(LinearLayout.HORIZONTAL);
+        sideChoiceBar.setVisibility(View.GONE);
+        sideChoiceBar.setPadding(0, 0, 0, dp(2));
+
+        Button btnLeft = makeActionButton("يسار ⬅", ACCENT_BLUE);
+        btnLeft.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                landscapeMode = !landscapeMode;
-                applyOrientation(landscapeMode);
-                btnRotate.setText(landscapeMode ? "وضع طولي" : "بالعرض");
+                if (pendingTileIndex >= 0 && pendingTileIndex < playerHand.size()) {
+                    playPlayerTile(pendingTileIndex, true);
+                }
             }
         });
-        topCard.addView(btnRotate, new LinearLayout.LayoutParams(dp(92), dp(38)));
+        LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(0, dp(28), 1f);
+        lLp.rightMargin = dp(6);
+        sideChoiceBar.addView(btnLeft, lLp);
 
-        root.addView(topCard, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        boardCanvas = new BoardCanvas(this);
-        LinearLayout.LayoutParams boardLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.55f);
-        boardLp.topMargin = dp(5);
-        boardLp.bottomMargin = dp(5);
-        root.addView(boardCanvas, boardLp);
-
-        dirChoiceBar = new LinearLayout(this);
-        dirChoiceBar.setOrientation(LinearLayout.HORIZONTAL);
-        dirChoiceBar.setVisibility(View.GONE);
-        dirChoiceBar.setPadding(0, 0, 0, dp(4));
-
-        Button btnNorth = makeSmallDirButton("شمال ⬆", ACCENT_PURPLE);
-        btnNorth.setOnClickListener(new View.OnClickListener() {
+        Button btnRight = makeActionButton("➡ يمين", ACCENT_GREEN);
+        btnRight.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                playSelectedToDirection(DIR_NORTH);
+                if (pendingTileIndex >= 0 && pendingTileIndex < playerHand.size()) {
+                    playPlayerTile(pendingTileIndex, false);
+                }
             }
         });
+        sideChoiceBar.addView(btnRight, new LinearLayout.LayoutParams(0, dp(28), 1f));
+        LinearLayout.LayoutParams chLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        chLp.weight = 0f;
+        root.addView(sideChoiceBar, chLp);
 
-        Button btnSouth = makeSmallDirButton("جنوب ⬇", ACCENT_AMBER);
-        btnSouth.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                playSelectedToDirection(DIR_SOUTH);
-            }
-        });
-
-        Button btnWest = makeSmallDirButton("غرب ⬅", ACCENT_BLUE);
-        btnWest.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                playSelectedToDirection(DIR_WEST);
-            }
-        });
-
-        Button btnEast = makeSmallDirButton("شرق ➡", ACCENT_GREEN);
-        btnEast.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                playSelectedToDirection(DIR_EAST);
-            }
-        });
-
-        dirChoiceBar.addView(btnNorth, dirLp(true));
-        dirChoiceBar.addView(btnSouth, dirLp(true));
-        dirChoiceBar.addView(btnWest, dirLp(true));
-        dirChoiceBar.addView(btnEast, dirLp(false));
-        root.addView(dirChoiceBar);
-
-        LinearLayout handBox = new LinearLayout(this);
-        handBox.setOrientation(LinearLayout.VERTICAL);
-        handBox.setPadding(dp(8), dp(5), dp(8), dp(5));
-        handBox.setBackground(makeRounded(SURFACE, 0xFF334155, 12, 1));
-
-        TextView handTitle = new TextView(this);
-        handTitle.setText("كروتك (اضغط على الكرت للعب • الدبل يفتح شمال/جنوب):");
-        handTitle.setTextColor(TEXT_MUTED);
-        handTitle.setTextSize(11);
-        handTitle.setTextDirection(View.TEXT_DIRECTION_RTL);
-        handBox.addView(handTitle);
+        // الشريط السفلي: كروت اللاعب + أزرار السحب والجولة الجديدة
+        LinearLayout bottomStrip = new LinearLayout(this);
+        bottomStrip.setOrientation(LinearLayout.HORIZONTAL);
+        bottomStrip.setGravity(Gravity.CENTER_VERTICAL);
+        bottomStrip.setPadding(dp(6), dp(3), dp(6), dp(3));
+        bottomStrip.setBackground(makeRounded(PANEL_BG, PANEL_BORDER, 8, 1));
 
         HorizontalScrollView scroll = new HorizontalScrollView(this);
         scroll.setHorizontalScrollBarEnabled(false);
         LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(82));
-        scLp.topMargin = dp(3);
+                0, dp(60), 1f);
+        scLp.rightMargin = dp(6);
 
         handContainer = new LinearLayout(this);
         handContainer.setOrientation(LinearLayout.HORIZONTAL);
         handContainer.setGravity(Gravity.CENTER_VERTICAL);
         scroll.addView(handContainer);
-        handBox.addView(scroll, scLp);
+        bottomStrip.addView(scroll, scLp);
 
-        root.addView(handBox, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout ctrlCol = new LinearLayout(this);
+        ctrlCol.setOrientation(LinearLayout.VERTICAL);
 
-        LinearLayout bottomControls = new LinearLayout(this);
-        bottomControls.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams botCtrlLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        botCtrlLp.topMargin = dp(5);
-
-        btnDrawOrPass = makeActionButton("اسحب كرت", ACCENT_AMBER);
+        btnDrawOrPass = makeActionButton("اسحب", ACCENT_AMBER);
         btnDrawOrPass.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 onDrawOrPassClicked();
             }
         });
-        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(0, dp(38), 1.25f);
-        dLp.rightMargin = dp(6);
-        bottomControls.addView(btnDrawOrPass, dLp);
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(dp(84), dp(27));
+        dLp.bottomMargin = dp(4);
+        ctrlCol.addView(btnDrawOrPass, dLp);
 
-        Button btnNewRound = makeActionButton("جولة جديدة", ACCENT_RED);
-        btnNewRound.setOnClickListener(new View.OnClickListener() {
+        Button btnNew = makeActionButton("جولة جديدة", ACCENT_RED);
+        btnNew.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 startNewRound();
             }
         });
-        bottomControls.addView(btnNewRound, new LinearLayout.LayoutParams(0, dp(38), 1f));
+        ctrlCol.addView(btnNew, new LinearLayout.LayoutParams(dp(84), dp(27)));
 
-        root.addView(bottomControls, botCtrlLp);
+        bottomStrip.addView(ctrlCol);
 
-        startNewRound();
-    }
-
-    private void applyOrientation(boolean landscape) {
-        try {
-            setRequestedOrientation(landscape
-                    ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                    : ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
-        } catch (Exception ignored) {
-        }
-    }
-
-    private LinearLayout.LayoutParams dirLp(boolean marginRight) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(34), 1f);
-        if (marginRight) lp.rightMargin = dp(4);
-        return lp;
-    }
-
-    private Button makeSmallDirButton(String label, int color) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setTextColor(Color.WHITE);
-        b.setTextSize(11);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setPadding(dp(2), 0, dp(2), 0);
-        b.setAllCaps(false);
-        b.setBackground(makeRounded(color, 0xFFCBD5E1, 10, 1));
-        return b;
+        LinearLayout.LayoutParams botLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        botLp.weight = 0f;
+        root.addView(bottomStrip, botLp);
     }
 
     private void startNewRound() {
@@ -344,19 +300,13 @@ public class MainActivity extends Activity {
         boneyard.clear();
         playerHand.clear();
         botHand.clear();
-        westChain.clear();
-        eastChain.clear();
-        northChain.clear();
-        southChain.clear();
+        chain.clear();
 
-        westEnd = -1;
-        eastEnd = -1;
-        northEnd = -1;
-        southEnd = -1;
-
+        leftEnd = -1;
+        rightEnd = -1;
         roundOver = false;
-        selectedIndex = -1;
-        dirChoiceBar.setVisibility(View.GONE);
+        pendingTileIndex = -1;
+        sideChoiceBar.setVisibility(View.GONE);
 
         for (int i = 0; i <= 6; i++) {
             for (int j = i; j <= 6; j++) {
@@ -370,22 +320,21 @@ public class MainActivity extends Activity {
             botHand.add(boneyard.remove(0));
         }
 
-        int bestPlayerDouble = highestDouble(playerHand);
-        int bestBotDouble = highestDouble(botHand);
+        int pDouble = highestDouble(playerHand);
+        int bDouble = highestDouble(botHand);
 
-        if (bestPlayerDouble > bestBotDouble) {
+        if (pDouble > bDouble) {
             playerTurn = true;
-            setStatus("دورك للبداية (معك دبل [" + bestPlayerDouble + "|" + bestPlayerDouble + "])");
-        } else if (bestBotDouble > bestPlayerDouble) {
+            setStatus("دورك للبداية [" + pDouble + "|" + pDouble + "]");
+        } else if (bDouble > pDouble) {
             playerTurn = false;
-            setStatus("الروبوت يبدأ (معه دبل [" + bestBotDouble + "|" + bestBotDouble + "])");
+            setStatus("الروبوت يبدأ [" + bDouble + "|" + bDouble + "]");
         } else {
-            playerTurn = highestTileSum(playerHand) >= highestTileSum(botHand);
-            setStatus(playerTurn ? "دورك للبداية" : "الروبوت يبدأ الجولة");
+            playerTurn = highestSum(playerHand) >= highestSum(botHand);
+            setStatus(playerTurn ? "دورك للبداية" : "الروبوت يبدأ");
         }
 
         refreshUI();
-
         if (!playerTurn) {
             scheduleBotMove();
         }
@@ -399,7 +348,7 @@ public class MainActivity extends Activity {
         return best;
     }
 
-    private int highestTileSum(List<Tile> hand) {
+    private int highestSum(List<Tile> hand) {
         int best = -1;
         for (Tile t : hand) {
             if (t.pips() > best) best = t.pips();
@@ -407,140 +356,107 @@ public class MainActivity extends Activity {
         return best;
     }
 
-    private List<Integer> getPlayableDirections(Tile t) {
-        List<Integer> dirs = new ArrayList<Integer>();
-        if (westChain.isEmpty() && eastChain.isEmpty() && northChain.isEmpty() && southChain.isEmpty()) {
-            dirs.add(DIR_EAST);
-            return dirs;
-        }
-        if (westEnd != -1 && t.matches(westEnd)) dirs.add(DIR_WEST);
-        if (eastEnd != -1 && t.matches(eastEnd)) dirs.add(DIR_EAST);
-        if (northEnd != -1 && t.matches(northEnd)) dirs.add(DIR_NORTH);
-        if (southEnd != -1 && t.matches(southEnd)) dirs.add(DIR_SOUTH);
-        return dirs;
-    }
-
-    private void onTileClicked(int index) {
+    private void onTileTap(int index) {
         if (roundOver || !playerTurn || index < 0 || index >= playerHand.size()) return;
 
         Tile t = playerHand.get(index);
-        List<Integer> dirs = getPlayableDirections(t);
-
-        if (dirs.isEmpty()) {
-            Toast.makeText(this, "هذا الكرت لا يطابق أي طرف متاح على الطاولة", Toast.LENGTH_SHORT).show();
+        if (chain.isEmpty()) {
+            playPlayerTile(index, true);
             return;
         }
 
-        if (dirs.size() == 1) {
-            playPlayerTile(index, dirs.get(0));
-        } else {
-            selectedIndex = index;
-            dirChoiceBar.setVisibility(View.VISIBLE);
-            setStatus("اختر اتجاه اللعب (شمال / جنوب / غرب / شرق)");
+        boolean canLeft = t.matches(leftEnd);
+        boolean canRight = t.matches(rightEnd);
+
+        if (!canLeft && !canRight) {
+            Toast.makeText(this, "لا يطابق [" + leftEnd + "] أو [" + rightEnd + "]", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (canLeft && canRight && leftEnd != rightEnd) {
+            pendingTileIndex = index;
+            sideChoiceBar.setVisibility(View.VISIBLE);
+            setStatus("اختر يسار أو يمين");
             refreshHandViews();
+        } else if (canLeft) {
+            playPlayerTile(index, true);
+        } else {
+            playPlayerTile(index, false);
         }
     }
 
-    private void playSelectedToDirection(int dir) {
-        if (selectedIndex < 0 || selectedIndex >= playerHand.size()) return;
-        Tile t = playerHand.get(selectedIndex);
-        if (!getPlayableDirections(t).contains(dir)) {
-            Toast.makeText(this, "هذا الاتجاه غير متاح لهذا الكرت", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        playPlayerTile(selectedIndex, dir);
-    }
-
-    private void playPlayerTile(int index, int dir) {
+    private void playPlayerTile(int index, boolean onLeft) {
         if (roundOver || !playerTurn || index < 0 || index >= playerHand.size()) return;
         Tile t = playerHand.get(index);
-        if (!placeTileInDirection(t, dir)) return;
+        if (!placeTileOnChain(t, onLeft)) return;
 
         playerHand.remove(index);
-        selectedIndex = -1;
-        dirChoiceBar.setVisibility(View.GONE);
+        pendingTileIndex = -1;
+        sideChoiceBar.setVisibility(View.GONE);
 
         if (checkRoundEnd()) return;
 
         playerTurn = false;
-        setStatus("دور الروبوت يخطط...");
+        setStatus("دور الروبوت...");
         refreshUI();
         scheduleBotMove();
     }
 
-    private boolean placeTileInDirection(Tile t, int dir) {
-        if (westChain.isEmpty() && eastChain.isEmpty() && northChain.isEmpty() && southChain.isEmpty()) {
-            eastChain.add(new PlayedTile(t.a, t.b, DIR_EAST));
-            westEnd = t.a;
-            eastEnd = t.b;
-            if (t.isDouble()) {
-                northEnd = t.a;
-                southEnd = t.a;
+    private boolean placeTileOnChain(Tile t, boolean onLeft) {
+        if (chain.isEmpty()) {
+            chain.add(new PlayedTile(t.a, t.b));
+            leftEnd = t.a;
+            rightEnd = t.b;
+            return true;
+        }
+
+        if (onLeft) {
+            if (t.b == leftEnd) {
+                chain.add(0, new PlayedTile(t.a, t.b));
+                leftEnd = t.a;
+                return true;
+            } else if (t.a == leftEnd) {
+                chain.add(0, new PlayedTile(t.b, t.a));
+                leftEnd = t.b;
+                return true;
             }
-            return true;
-        }
-
-        if (dir == DIR_WEST && westEnd != -1 && t.matches(westEnd)) {
-            int other = (t.a == westEnd) ? t.b : t.a;
-            westChain.add(new PlayedTile(other, westEnd, DIR_WEST));
-            westEnd = other;
-            if (t.isDouble() && northEnd == -1) {
-                northEnd = t.a;
-                southEnd = t.a;
+        } else {
+            if (t.a == rightEnd) {
+                chain.add(new PlayedTile(t.a, t.b));
+                rightEnd = t.b;
+                return true;
+            } else if (t.b == rightEnd) {
+                chain.add(new PlayedTile(t.b, t.a));
+                rightEnd = t.a;
+                return true;
             }
-            return true;
         }
-
-        if (dir == DIR_EAST && eastEnd != -1 && t.matches(eastEnd)) {
-            int other = (t.a == eastEnd) ? t.b : t.a;
-            eastChain.add(new PlayedTile(eastEnd, other, DIR_EAST));
-            eastEnd = other;
-            if (t.isDouble() && northEnd == -1) {
-                northEnd = t.a;
-                southEnd = t.a;
-            }
-            return true;
-        }
-
-        if (dir == DIR_NORTH && northEnd != -1 && t.matches(northEnd)) {
-            int other = (t.a == northEnd) ? t.b : t.a;
-            northChain.add(new PlayedTile(northEnd, other, DIR_NORTH));
-            northEnd = other;
-            return true;
-        }
-
-        if (dir == DIR_SOUTH && southEnd != -1 && t.matches(southEnd)) {
-            int other = (t.a == southEnd) ? t.b : t.a;
-            southChain.add(new PlayedTile(southEnd, other, DIR_SOUTH));
-            southEnd = other;
-            return true;
-        }
-
         return false;
     }
 
     private void onDrawOrPassClicked() {
         if (roundOver || !playerTurn) return;
 
-        if (hasAnyValidMove(playerHand)) {
-            Toast.makeText(this, "لديك كرت صالح للعب! اضغط عليه", Toast.LENGTH_SHORT).show();
+        if (hasAnyMove(playerHand)) {
+            Toast.makeText(this, "اضغط على الكرت الأخضر الصالح للعب", Toast.LENGTH_SHORT).show();
             return;
         }
 
         if (!boneyard.isEmpty()) {
             Tile drawn = boneyard.remove(0);
             playerHand.add(drawn);
-            setStatus("سحبت كرت [" + drawn.a + "|" + drawn.b + "]");
+            setStatus("سحبت [" + drawn.a + "|" + drawn.b + "]");
             refreshUI();
-            if (checkBlockedGame()) return;
+            checkBlockedGame();
         } else {
-            setStatus("لا يوجد كروت للسحب — تمرير الدور للروبوت");
+            setStatus("تمرير الدور للروبوت");
             playerTurn = false;
-            selectedIndex = -1;
-            dirChoiceBar.setVisibility(View.GONE);
+            pendingTileIndex = -1;
+            sideChoiceBar.setVisibility(View.GONE);
             refreshUI();
-            if (checkBlockedGame()) return;
-            scheduleBotMove();
+            if (!checkBlockedGame()) {
+                scheduleBotMove();
+            }
         }
     }
 
@@ -548,88 +464,89 @@ public class MainActivity extends Activity {
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
-                executeBotTurn();
+                runBotTurn();
             }
-        }, 650);
+        }, 500);
     }
 
-    private void executeBotTurn() {
+    private void runBotTurn() {
         if (roundOver || playerTurn) return;
 
-        while (!hasAnyValidMove(botHand) && !boneyard.isEmpty()) {
+        while (!hasAnyMove(botHand) && !boneyard.isEmpty()) {
             botHand.add(boneyard.remove(0));
             refreshUI();
         }
 
         int bestIdx = -1;
-        int bestDir = DIR_EAST;
+        boolean bestLeft = true;
         int bestScore = Integer.MIN_VALUE;
 
         for (int i = 0; i < botHand.size(); i++) {
             Tile t = botHand.get(i);
-            List<Integer> dirs = getPlayableDirections(t);
-            for (int d : dirs) {
-                int sc = scoreBotMove(botHand, i, t, d);
+            int base = t.pips() * 3 + (t.isDouble() ? 10 : 0);
+
+            if (chain.isEmpty()) {
+                int sc = base + countSupport(botHand, i, t.a) * 6 + countSupport(botHand, i, t.b) * 6;
                 if (sc > bestScore) {
                     bestScore = sc;
                     bestIdx = i;
-                    bestDir = d;
+                    bestLeft = true;
+                }
+            } else {
+                if (t.matches(leftEnd)) {
+                    int newLeft = (t.a == leftEnd) ? t.b : t.a;
+                    int sc = evaluateMove(botHand, i, newLeft, rightEnd, base);
+                    if (sc > bestScore) {
+                        bestScore = sc;
+                        bestIdx = i;
+                        bestLeft = true;
+                    }
+                }
+                if (t.matches(rightEnd)) {
+                    int newRight = (t.a == rightEnd) ? t.b : t.a;
+                    int sc = evaluateMove(botHand, i, leftEnd, newRight, base);
+                    if (sc > bestScore) {
+                        bestScore = sc;
+                        bestIdx = i;
+                        bestLeft = false;
+                    }
                 }
             }
         }
 
         if (bestIdx != -1) {
             Tile chosen = botHand.remove(bestIdx);
-            placeTileInDirection(chosen, bestDir);
+            placeTileOnChain(chosen, bestLeft);
             if (checkRoundEnd()) return;
 
             playerTurn = true;
-            setStatus("دورك الآن • " + describeOpenEnds());
+            setStatus("دورك [" + leftEnd + "] • [" + rightEnd + "]");
             refreshUI();
             checkBlockedGame();
         } else {
-            if (checkBlockedGame()) return;
-            playerTurn = true;
-            setStatus("الروبوت مرّر الدور — دورك الآن");
-            refreshUI();
+            if (!checkBlockedGame()) {
+                playerTurn = true;
+                setStatus("الروبوت مرّر — دورك");
+                refreshUI();
+            }
         }
     }
 
-    private int scoreBotMove(List<Tile> hand, int skipIdx, Tile t, int dir) {
-        int score = t.pips() * 3 + (t.isDouble() ? 12 : 0);
+    private int evaluateMove(List<Tile> hand, int skipIdx, int nextLeft, int nextRight, int base) {
+        int sc = base;
+        int supL = countSupport(hand, skipIdx, nextLeft);
+        int supR = countSupport(hand, skipIdx, nextRight);
+        sc += (supL + supR) * 8;
 
-        if (hand.size() - 1 == 0) score += 120;
-        else if (hand.size() - 1 == 1) score += 25;
+        if (hand.size() - 1 == 0) sc += 120;
+        else if (hand.size() - 1 == 1) sc += 25;
 
-        int nextEnd = (westChain.isEmpty() && eastChain.isEmpty())
-                ? t.b
-                : currentEndForDir(dir);
-        int newExposedVal = (nextEnd != -1 && t.a == nextEnd) ? t.b : t.a;
-        if (t.isDouble()) newExposedVal = t.a;
-
-        int support = countMatchingInHand(hand, skipIdx, newExposedVal);
-        score += support * 8;
-
-        if (support == 0 && newExposedVal >= 5) {
-            score -= 10;
-        }
-
-        if (t.isDouble() && countDoublesInHand(hand, skipIdx) > 0) {
-            score += 9;
-        }
-
-        return score;
+        if (supL == 0 && nextLeft >= 5) sc -= 8;
+        if (supR == 0 && nextRight >= 5) sc -= 8;
+        return sc;
     }
 
-    private int currentEndForDir(int dir) {
-        if (dir == DIR_WEST) return westEnd;
-        if (dir == DIR_EAST) return eastEnd;
-        if (dir == DIR_NORTH) return northEnd;
-        if (dir == DIR_SOUTH) return southEnd;
-        return -1;
-    }
-
-    private int countMatchingInHand(List<Tile> hand, int skipIdx, int val) {
+    private int countSupport(List<Tile> hand, int skipIdx, int val) {
         int c = 0;
         for (int i = 0; i < hand.size(); i++) {
             if (i == skipIdx) continue;
@@ -638,19 +555,11 @@ public class MainActivity extends Activity {
         return c;
     }
 
-    private int countDoublesInHand(List<Tile> hand, int skipIdx) {
-        int c = 0;
-        for (int i = 0; i < hand.size(); i++) {
-            if (i == skipIdx) continue;
-            if (hand.get(i).isDouble()) c++;
-        }
-        return c;
-    }
-
-    private boolean hasAnyValidMove(List<Tile> hand) {
+    private boolean hasAnyMove(List<Tile> hand) {
         if (hand.isEmpty()) return false;
+        if (chain.isEmpty()) return true;
         for (Tile t : hand) {
-            if (!getPlayableDirections(t).isEmpty()) return true;
+            if (t.matches(leftEnd) || t.matches(rightEnd)) return true;
         }
         return false;
     }
@@ -658,17 +567,17 @@ public class MainActivity extends Activity {
     private boolean checkRoundEnd() {
         if (playerHand.isEmpty()) {
             roundOver = true;
-            int gained = totalPips(botHand);
-            playerScore += gained;
-            setStatus("ضومنة! فزت بالجولة (+" + gained + " نقطة)");
+            int pts = sumPips(botHand);
+            playerScore += pts;
+            setStatus("فزت بالجولة (+" + pts + ")");
             refreshUI();
             return true;
         }
         if (botHand.isEmpty()) {
             roundOver = true;
-            int gained = totalPips(playerHand);
-            botScore += gained;
-            setStatus("فاز الروبوت بالجولة (+" + gained + " نقطة)");
+            int pts = sumPips(playerHand);
+            botScore += pts;
+            setStatus("فاز الروبوت (+" + pts + ")");
             refreshUI();
             return true;
         }
@@ -677,67 +586,57 @@ public class MainActivity extends Activity {
 
     private boolean checkBlockedGame() {
         if (!boneyard.isEmpty()) return false;
-        if (hasAnyValidMove(playerHand) || hasAnyValidMove(botHand)) return false;
+        if (hasAnyMove(playerHand) || hasAnyMove(botHand)) return false;
 
         roundOver = true;
-        int pPips = totalPips(playerHand);
-        int bPips = totalPips(botHand);
+        int pSum = sumPips(playerHand);
+        int bSum = sumPips(botHand);
 
-        if (pPips < bPips) {
-            int diff = bPips - pPips;
+        if (pSum < bSum) {
+            int diff = bSum - pSum;
             playerScore += diff;
-            setStatus("قفلت اللعبة! فزت بأقل نقاط (" + pPips + " مقابل " + bPips + ")");
-        } else if (bPips < pPips) {
-            int diff = pPips - bPips;
+            setStatus("قفلت! فزت (" + pSum + " / " + bSum + ")");
+        } else if (bSum < pSum) {
+            int diff = pSum - bSum;
             botScore += diff;
-            setStatus("قفلت اللعبة! فاز الروبوت بأقل نقاط (" + bPips + " مقابل " + pPips + ")");
+            setStatus("قفلت! فاز الروبوت (" + bSum + " / " + pSum + ")");
         } else {
-            setStatus("قفلت اللعبة بتعادل في النقاط (" + pPips + ")");
+            setStatus("تعادل (" + pSum + ")");
         }
         refreshUI();
         return true;
     }
 
-    private int totalPips(List<Tile> hand) {
-        int sum = 0;
-        for (Tile t : hand) sum += t.pips();
-        return sum;
-    }
-
-    private String describeOpenEnds() {
-        StringBuilder sb = new StringBuilder("الأطراف: ");
-        if (westEnd != -1) sb.append("غرب[").append(westEnd).append("] ");
-        if (eastEnd != -1) sb.append("شرق[").append(eastEnd).append("] ");
-        if (northEnd != -1) sb.append("شمال[").append(northEnd).append("] ");
-        if (southEnd != -1) sb.append("جنوب[").append(southEnd).append("]");
-        return sb.toString().trim();
+    private int sumPips(List<Tile> hand) {
+        int s = 0;
+        for (Tile t : hand) s += t.pips();
+        return s;
     }
 
     private void refreshUI() {
-        tvScores.setText("أنت: " + playerScore + "  |  الروبوت: " + botScore);
-        tvCounts.setText("كروتك: " + playerHand.size()
-                + " • الروبوت: " + botHand.size()
-                + " • السحب: " + boneyard.size());
+        tvScoreboard.setText("أنت: " + playerScore + "  |  روبوت: " + botScore
+                + "  •  كروت: " + playerHand.size() + "/" + botHand.size()
+                + "  •  سحب: " + boneyard.size());
 
         if (roundOver) {
-            btnDrawOrPass.setText("انتهت الجولة");
+            btnDrawOrPass.setText("انتهت");
             btnDrawOrPass.setEnabled(false);
         } else if (!playerTurn) {
-            btnDrawOrPass.setText("دور الروبوت...");
+            btnDrawOrPass.setText("روبوت...");
             btnDrawOrPass.setEnabled(false);
-        } else if (hasAnyValidMove(playerHand)) {
-            btnDrawOrPass.setText("لديك كرت صالح");
+        } else if (hasAnyMove(playerHand)) {
+            btnDrawOrPass.setText("جاهز للعب");
             btnDrawOrPass.setEnabled(false);
         } else if (!boneyard.isEmpty()) {
-            btnDrawOrPass.setText("اسحب كرت (" + boneyard.size() + ")");
+            btnDrawOrPass.setText("اسحب (" + boneyard.size() + ")");
             btnDrawOrPass.setEnabled(true);
         } else {
-            btnDrawOrPass.setText("تمرير الدور");
+            btnDrawOrPass.setText("تمرير");
             btnDrawOrPass.setEnabled(true);
         }
 
         refreshHandViews();
-        boardCanvas.invalidate();
+        stageView.invalidate();
     }
 
     private void refreshHandViews() {
@@ -745,61 +644,62 @@ public class MainActivity extends Activity {
         for (int i = 0; i < playerHand.size(); i++) {
             final int idx = i;
             Tile t = playerHand.get(i);
-            boolean playable = playerTurn && !roundOver && !getPlayableDirections(t).isEmpty();
-            boolean isSelected = (idx == selectedIndex);
+            boolean playable = playerTurn && !roundOver
+                    && (chain.isEmpty() || t.matches(leftEnd) || t.matches(rightEnd));
+            boolean isSelected = (idx == pendingTileIndex);
 
-            DominoTileView tileView = new DominoTileView(this, t.a, t.b, playable, isSelected);
-            tileView.setOnClickListener(new View.OnClickListener() {
+            HandTileView hv = new HandTileView(this, t.a, t.b, playable, isSelected);
+            hv.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    onTileClicked(idx);
+                    onTileTap(idx);
                 }
             });
 
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(48), dp(76));
-            if (i > 0) lp.leftMargin = dp(6);
-            handContainer.addView(tileView, lp);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(38), dp(54));
+            if (i > 0) lp.leftMargin = dp(5);
+            handContainer.addView(hv, lp);
         }
     }
 
-    private void setStatus(String text) {
-        if (tvStatus != null) tvStatus.setText(text);
+    private void setStatus(String s) {
+        if (tvStatus != null) tvStatus.setText(s);
     }
 
-    private Button makeActionButton(String label, int color) {
+    private Button makeActionButton(String text, int bgColor) {
         Button b = new Button(this);
-        b.setText(label);
+        b.setText(text);
         b.setTextColor(Color.WHITE);
-        b.setTextSize(12);
+        b.setTextSize(10);
         b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setPadding(dp(6), 0, dp(6), 0);
+        b.setPadding(dp(2), 0, dp(2), 0);
         b.setAllCaps(false);
         b.setTextDirection(View.TEXT_DIRECTION_RTL);
-        b.setBackground(makeRounded(color, 0xFF94A3B8, 10, 1));
+        b.setBackground(makeRounded(bgColor, 0xFF93C5FD, 7, 1));
         return b;
     }
 
-    private GradientDrawable makeRounded(int fill, int stroke, int radiusDp, int strokeDp) {
+    private GradientDrawable makeRounded(int fill, int stroke, int radDp, int strokeDp) {
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(fill);
-        gd.setCornerRadius(dp(radiusDp));
+        gd.setCornerRadius(dp(radDp));
         gd.setStroke(dp(strokeDp), stroke);
         return gd;
     }
 
-    private class DominoTileView extends View {
-        private final int topVal;
-        private final int bottomVal;
+    private class HandTileView extends View {
+        private final int a;
+        private final int b;
         private final boolean playable;
         private final boolean selected;
-        private final Paint cardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint pipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pPip = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        DominoTileView(Activity ctx, int topVal, int bottomVal, boolean playable, boolean selected) {
+        HandTileView(Activity ctx, int a, int b, boolean playable, boolean selected) {
             super(ctx);
-            this.topVal = topVal;
-            this.bottomVal = bottomVal;
+            this.a = a;
+            this.b = b;
             this.playable = playable;
             this.selected = selected;
         }
@@ -809,98 +709,100 @@ public class MainActivity extends Activity {
             super.onDraw(canvas);
             float w = getWidth();
             float h = getHeight();
-            RectF rect = new RectF(2, 2, w - 2, h - 2);
+            RectF r = new RectF(2, 2, w - 2, h - 2);
 
-            cardPaint.setColor(playable ? 0xFFF8FAFC : 0xFF94A3B8);
-            canvas.drawRoundRect(rect, dpFloat(7f), dpFloat(7f), cardPaint);
+            pFill.setColor(playable ? 0xFFF8FAFC : 0xFF94A3B8);
+            canvas.drawRoundRect(r, dpFloat(5f), dpFloat(5f), pFill);
 
-            borderPaint.setStyle(Paint.Style.STROKE);
+            pStroke.setStyle(Paint.Style.STROKE);
             if (selected) {
-                borderPaint.setColor(0xFF2563EB);
-                borderPaint.setStrokeWidth(dpFloat(3f));
+                pStroke.setColor(0xFF38BDF8);
+                pStroke.setStrokeWidth(dpFloat(2.5f));
             } else if (playable) {
-                borderPaint.setColor(0xFF16A34A);
-                borderPaint.setStrokeWidth(dpFloat(2f));
+                pStroke.setColor(0xFF22C55E);
+                pStroke.setStrokeWidth(dpFloat(2f));
             } else {
-                borderPaint.setColor(0xFF475569);
-                borderPaint.setStrokeWidth(dpFloat(1f));
+                pStroke.setColor(0xFF475569);
+                pStroke.setStrokeWidth(dpFloat(1f));
             }
-            canvas.drawRoundRect(rect, dpFloat(7f), dpFloat(7f), borderPaint);
+            canvas.drawRoundRect(r, dpFloat(5f), dpFloat(5f), pStroke);
 
-            pipPaint.setColor(0xFF1E293B);
-            pipPaint.setStrokeWidth(dpFloat(1.8f));
-            canvas.drawLine(dpFloat(6f), h / 2f, w - dpFloat(6f), h / 2f, pipPaint);
+            pPip.setColor(0xFF1E293B);
+            pPip.setStrokeWidth(dpFloat(1.4f));
+            canvas.drawLine(dpFloat(4f), h / 2f, w - dpFloat(4f), h / 2f, pPip);
 
-            drawPips(canvas, topVal, 0, 0, w, h / 2f);
-            drawPips(canvas, bottomVal, 0, h / 2f, w, h / 2f);
+            drawHalfPips(canvas, a, 0, 0, w, h / 2f);
+            drawHalfPips(canvas, b, 0, h / 2f, w, h / 2f);
         }
 
-        private void drawPips(Canvas c, int val, float x, float y, float w, float h) {
-            pipPaint.setStyle(Paint.Style.FILL);
-            pipPaint.setColor(colorForPip(val));
-            float r = Math.min(w, h) * 0.095f;
+        private void drawHalfPips(Canvas c, int val, float x, float y, float w, float h) {
+            pPip.setStyle(Paint.Style.FILL);
+            pPip.setColor(colorForPip(val));
+            float rad = Math.min(w, h) * 0.1f;
             float cx = x + w / 2f;
             float cy = y + h / 2f;
-            float dx = w * 0.26f;
-            float dy = h * 0.26f;
+            float dx = w * 0.25f;
+            float dy = h * 0.25f;
 
-            if (val == 1 || val == 3 || val == 5) c.drawCircle(cx, cy, r, pipPaint);
+            if (val == 1 || val == 3 || val == 5) c.drawCircle(cx, cy, rad, pPip);
             if (val >= 2) {
-                c.drawCircle(cx - dx, cy - dy, r, pipPaint);
-                c.drawCircle(cx + dx, cy + dy, r, pipPaint);
+                c.drawCircle(cx - dx, cy - dy, rad, pPip);
+                c.drawCircle(cx + dx, cy + dy, rad, pPip);
             }
             if (val >= 4) {
-                c.drawCircle(cx + dx, cy - dy, r, pipPaint);
-                c.drawCircle(cx - dx, cy + dy, r, pipPaint);
+                c.drawCircle(cx + dx, cy - dy, rad, pPip);
+                c.drawCircle(cx - dx, cy + dy, rad, pPip);
             }
             if (val == 6) {
-                c.drawCircle(cx - dx, cy, r, pipPaint);
-                c.drawCircle(cx + dx, cy, r, pipPaint);
+                c.drawCircle(cx - dx, cy, rad, pPip);
+                c.drawCircle(cx + dx, cy, rad, pPip);
             }
         }
     }
 
-    private class BoardCanvas extends View {
-        private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint tilePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint tileStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint pipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // طاولة اللعب بالخلفية الزرقاء والأفاتارات وسلسلة الكروت
+    private class DominoStageView extends View {
+        private final Paint pBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pTile = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pTileBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pPip = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pAvatarBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pAvatarRing = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pText = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         private float panX = 0f;
-        private float panY = 0f;
         private float lastX = 0f;
-        private float lastY = 0f;
 
-        BoardCanvas(Activity ctx) {
+        DominoStageView(Activity ctx) {
             super(ctx);
-            bgPaint.setColor(TABLE_GREEN);
-            borderPaint.setColor(TABLE_BORDER);
-            borderPaint.setStyle(Paint.Style.STROKE);
-            borderPaint.setStrokeWidth(dpFloat(2f));
+            pBorder.setColor(PANEL_BORDER);
+            pBorder.setStyle(Paint.Style.STROKE);
+            pBorder.setStrokeWidth(dpFloat(1.5f));
 
-            tilePaint.setColor(0xFFF8FAFC);
-            tileStroke.setColor(0xFF0F172A);
-            tileStroke.setStyle(Paint.Style.STROKE);
-            tileStroke.setStrokeWidth(dpFloat(1.8f));
+            pTile.setColor(0xFFF8FAFC);
+            pTileBorder.setColor(0xFF0F172A);
+            pTileBorder.setStyle(Paint.Style.STROKE);
+            pTileBorder.setStrokeWidth(dpFloat(1.6f));
 
-            textPaint.setColor(0xFFE2E8F0);
-            textPaint.setTextSize(dpFloat(12f));
-            textPaint.setTextAlign(Paint.Align.CENTER);
+            pAvatarRing.setStyle(Paint.Style.STROKE);
+            pAvatarRing.setStrokeWidth(dpFloat(2.5f));
+
+            pText.setColor(TEXT_MAIN);
+            pText.setTextSize(dpFloat(10f));
+            pText.setTypeface(Typeface.DEFAULT_BOLD);
+            pText.setTextAlign(Paint.Align.CENTER);
         }
 
         @Override
         public boolean onTouchEvent(MotionEvent event) {
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
                 lastX = event.getX();
-                lastY = event.getY();
                 return true;
             } else if (event.getAction() == MotionEvent.ACTION_MOVE) {
                 panX += (event.getX() - lastX);
-                panY += (event.getY() - lastY);
                 lastX = event.getX();
-                lastY = event.getY();
                 invalidate();
                 return true;
             }
@@ -912,104 +814,117 @@ public class MainActivity extends Activity {
             super.onDraw(canvas);
             float w = getWidth();
             float h = getHeight();
-            RectF tableRect = new RectF(2, 2, w - 2, h - 2);
-            canvas.drawRoundRect(tableRect, dpFloat(14f), dpFloat(14f), bgPaint);
-            canvas.drawRoundRect(tableRect, dpFloat(14f), dpFloat(14f), borderPaint);
+            if (w <= 0 || h <= 0) return;
 
-            boolean empty = westChain.isEmpty() && eastChain.isEmpty() && northChain.isEmpty() && southChain.isEmpty();
-            if (empty) {
-                canvas.drawText("الطاولة جاهزة — العب أول كرت (اسحب الطاولة بأي اتجاه)", w / 2f, h / 2f, textPaint);
+            LinearGradient grad = new LinearGradient(0, 0, 0, h,
+                    new int[]{NAVY_MID, NAVY_DARK, 0xFF030814},
+                    new float[]{0f, 0.55f, 1f},
+                    Shader.TileMode.CLAMP);
+            pBg.setShader(grad);
+
+            RectF box = new RectF(1, 1, w - 1, h - 1);
+            canvas.drawRoundRect(box, dpFloat(10f), dpFloat(10f), pBg);
+
+            pGlow.setColor(NAVY_GLOW);
+            pGlow.setAlpha(45);
+            canvas.drawCircle(w / 2f, h / 2f, Math.min(w, h) * 0.42f, pGlow);
+            canvas.drawRoundRect(box, dpFloat(10f), dpFloat(10f), pBorder);
+
+            // رسم أفاتار الروبوت أعلى الطاولة وأفاتار اللاعب أسفل الطاولة
+            drawPlayerBadge(canvas, w * 0.5f, dpFloat(24f), "BOT", !playerTurn && !roundOver, 0xFF7C3AED);
+            drawPlayerBadge(canvas, w * 0.14f, h - dpFloat(24f), "YOU", playerTurn && !roundOver, 0xFF2563EB);
+
+            if (!chain.isEmpty()) {
+                pText.setColor(TEXT_MUTED);
+                canvas.drawText("[" + leftEnd + "]  ◄  سلسلة الطاولة  ►  [" + rightEnd + "]",
+                        w - dpFloat(95f), h - dpFloat(14f), pText);
+            } else {
+                pText.setColor(TEXT_MUTED);
+                canvas.drawText("اختر كرتاً من الأسفل لبدء اللعب على الطاولة", w / 2f, h / 2f, pText);
                 return;
             }
 
-            float cx = w / 2f + panX;
-            float cy = h / 2f + dpFloat(8f) + panY;
-
-            float stepH = dpFloat(56f);
-            float stepV = dpFloat(48f);
-
-            float curX = cx;
-            for (int i = 0; i < eastChain.size(); i++) {
-                drawHorizontalTile(canvas, eastChain.get(i), curX, cy);
-                curX += stepH;
+            float unitW = dpFloat(28f);
+            float unitH = dpFloat(52f);
+            float gap = dpFloat(4f);
+            float totalW = 0f;
+            for (PlayedTile pt : chain) {
+                totalW += (pt.isDouble() ? unitW : unitH) + gap;
             }
 
-            curX = cx - stepH;
-            for (int i = 0; i < westChain.size(); i++) {
-                drawHorizontalTile(canvas, westChain.get(i), curX, cy);
-                curX -= stepH;
-            }
+            float maxPan = Math.max(dpFloat(20f), (totalW - w) / 2f + dpFloat(40f));
+            if (panX > maxPan) panX = maxPan;
+            if (panX < -maxPan) panX = -maxPan;
 
-            float curY = cy - stepV;
-            for (int i = 0; i < northChain.size(); i++) {
-                drawVerticalTile(canvas, northChain.get(i), cx, curY);
-                curY -= stepV;
-            }
+            float startX = (w - totalW) / 2f + panX;
+            float baseY = h / 2f;
 
-            curY = cy + stepV;
-            for (int i = 0; i < southChain.size(); i++) {
-                drawVerticalTile(canvas, southChain.get(i), cx, curY);
-                curY += stepV;
-            }
+            for (int i = 0; i < chain.size(); i++) {
+                PlayedTile pt = chain.get(i);
+                boolean dbl = pt.isDouble();
+                float tw = dbl ? unitW : unitH;
+                float th = dbl ? unitH : unitW;
 
-            canvas.drawText(describeOpenEnds() + "  (اسحب الطاولة)", w / 2f, dpFloat(16f), textPaint);
+                // انعطاف خفيف متناوب لتوزيع الكروت بشكل حيوي داخل الطاولة العريضة
+                float offsetY = ((i % 4 == 1) ? -dpFloat(8f) : ((i % 4 == 3) ? dpFloat(8f) : 0f));
+                float top = baseY + offsetY - th / 2f;
+
+                RectF r = new RectF(startX, top, startX + tw, top + th);
+                canvas.drawRoundRect(r, dpFloat(4f), dpFloat(4f), pTile);
+                canvas.drawRoundRect(r, dpFloat(4f), dpFloat(4f), pTileBorder);
+
+                pPip.setColor(0xFF1E293B);
+                pPip.setStrokeWidth(dpFloat(1.3f));
+                if (dbl) {
+                    float midY = top + th / 2f;
+                    canvas.drawLine(startX + dpFloat(3f), midY, startX + tw - dpFloat(3f), midY, pPip);
+                    drawBoardPips(canvas, pt.left, startX, top, tw, th / 2f);
+                    drawBoardPips(canvas, pt.right, startX, midY, tw, th / 2f);
+                } else {
+                    float midX = startX + tw / 2f;
+                    canvas.drawLine(midX, top + dpFloat(3f), midX, top + th - dpFloat(3f), pPip);
+                    drawBoardPips(canvas, pt.left, startX, top, tw / 2f, th);
+                    drawBoardPips(canvas, pt.right, midX, top, tw / 2f, th);
+                }
+
+                startX += tw + gap;
+            }
         }
 
-        private void drawHorizontalTile(Canvas c, PlayedTile pt, float leftX, float centerY) {
-            float tw = dpFloat(52f);
-            float th = dpFloat(28f);
-            float top = centerY - th / 2f;
-            RectF r = new RectF(leftX, top, leftX + tw, top + th);
-            c.drawRoundRect(r, dpFloat(5f), dpFloat(5f), tilePaint);
-            c.drawRoundRect(r, dpFloat(5f), dpFloat(5f), tileStroke);
+        private void drawPlayerBadge(Canvas c, float cx, float cy, String tag, boolean active, int fillColor) {
+            float rad = dpFloat(15f);
+            pAvatarBg.setColor(fillColor);
+            c.drawCircle(cx, cy, rad, pAvatarBg);
 
-            pipPaint.setColor(0xFF1E293B);
-            pipPaint.setStrokeWidth(dpFloat(1.5f));
-            float midX = leftX + tw / 2f;
-            c.drawLine(midX, top + dpFloat(3f), midX, top + th - dpFloat(3f), pipPaint);
+            pAvatarRing.setColor(active ? 0xFFFACC15 : 0xFF60A5FA);
+            c.drawCircle(cx, cy, rad + dpFloat(2f), pAvatarRing);
 
-            drawBoardPips(c, pt.left, leftX, top, tw / 2f, th);
-            drawBoardPips(c, pt.right, midX, top, tw / 2f, th);
-        }
-
-        private void drawVerticalTile(Canvas c, PlayedTile pt, float centerX, float topY) {
-            float tw = dpFloat(30f);
-            float th = dpFloat(44f);
-            float left = centerX - tw / 2f;
-            RectF r = new RectF(left, topY, left + tw, topY + th);
-            c.drawRoundRect(r, dpFloat(5f), dpFloat(5f), tilePaint);
-            c.drawRoundRect(r, dpFloat(5f), dpFloat(5f), tileStroke);
-
-            pipPaint.setColor(0xFF1E293B);
-            pipPaint.setStrokeWidth(dpFloat(1.5f));
-            float midY = topY + th / 2f;
-            c.drawLine(left + dpFloat(3f), midY, left + tw - dpFloat(3f), midY, pipPaint);
-
-            drawBoardPips(c, pt.left, left, topY, tw, th / 2f);
-            drawBoardPips(c, pt.right, left, midY, tw, th / 2f);
+            pText.setColor(Color.WHITE);
+            pText.setTextSize(dpFloat(9f));
+            c.drawText(tag, cx, cy + dpFloat(3f), pText);
         }
 
         private void drawBoardPips(Canvas c, int val, float x, float y, float w, float h) {
-            pipPaint.setStyle(Paint.Style.FILL);
-            pipPaint.setColor(colorForPip(val));
-            float r = Math.min(w, h) * 0.11f;
+            pPip.setStyle(Paint.Style.FILL);
+            pPip.setColor(colorForPip(val));
+            float rad = Math.min(w, h) * 0.1f;
             float cx = x + w / 2f;
             float cy = y + h / 2f;
             float dx = w * 0.25f;
             float dy = h * 0.25f;
 
-            if (val == 1 || val == 3 || val == 5) c.drawCircle(cx, cy, r, pipPaint);
+            if (val == 1 || val == 3 || val == 5) c.drawCircle(cx, cy, rad, pPip);
             if (val >= 2) {
-                c.drawCircle(cx - dx, cy - dy, r, pipPaint);
-                c.drawCircle(cx + dx, cy + dy, r, pipPaint);
+                c.drawCircle(cx - dx, cy - dy, rad, pPip);
+                c.drawCircle(cx + dx, cy + dy, rad, pPip);
             }
             if (val >= 4) {
-                c.drawCircle(cx + dx, cy - dy, r, pipPaint);
-                c.drawCircle(cx - dx, cy + dy, r, pipPaint);
+                c.drawCircle(cx + dx, cy - dy, rad, pPip);
+                c.drawCircle(cx - dx, cy + dy, rad, pPip);
             }
             if (val == 6) {
-                c.drawCircle(cx - dx, cy, r, pipPaint);
-                c.drawCircle(cx + dx, cy, r, pipPaint);
+                c.drawCircle(cx - dx, cy, rad, pPip);
+                c.drawCircle(cx + dx, cy, rad, pPip);
             }
         }
     }
