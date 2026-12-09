@@ -1,5 +1,6 @@
 package com.minhaj.app;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
@@ -10,6 +11,7 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,6 +47,9 @@ public class DominoBoardView extends View {
     private boolean roundOver = false;
     private int lastPlacedIndex = -1;
 
+    private float animProgress = 1f;
+    private ValueAnimator placeAnimator;
+
     private float panX = 0f;
     private float panY = 0f;
     private float lastTouchX = 0f;
@@ -70,7 +75,7 @@ public class DominoBoardView extends View {
 
         lastTileBorderPaint.setColor(GOLD);
         lastTileBorderPaint.setStyle(Paint.Style.STROKE);
-        lastTileBorderPaint.setStrokeWidth(dp(2.4f));
+        lastTileBorderPaint.setStrokeWidth(dp(2.5f));
 
         dividerPaint.setColor(0xFF334155);
         dividerPaint.setStrokeWidth(dp(1.3f));
@@ -96,7 +101,10 @@ public class DominoBoardView extends View {
             boolean roundOver,
             int lastPlacedIndex
     ) {
-        this.placedTiles = tiles;
+        boolean changedLast = (lastPlacedIndex >= 0 && lastPlacedIndex != this.lastPlacedIndex)
+                || (tiles != null && tiles.size() != this.placedTiles.size());
+
+        this.placedTiles = tiles != null ? tiles : new ArrayList<DominoGameEngine.PlacedTile>();
         this.leftEnd = leftEnd;
         this.rightEnd = rightEnd;
         this.botCardsCount = botCardsCount;
@@ -104,7 +112,31 @@ public class DominoBoardView extends View {
         this.playerTurn = playerTurn;
         this.roundOver = roundOver;
         this.lastPlacedIndex = lastPlacedIndex;
-        invalidate();
+
+        if (changedLast && !this.placedTiles.isEmpty()) {
+            startDropAnimation();
+        } else {
+            animProgress = 1f;
+            invalidate();
+        }
+    }
+
+    private void startDropAnimation() {
+        if (placeAnimator != null) {
+            placeAnimator.cancel();
+        }
+        animProgress = 0f;
+        placeAnimator = ValueAnimator.ofFloat(0f, 1f);
+        placeAnimator.setDuration(220);
+        placeAnimator.setInterpolator(new DecelerateInterpolator());
+        placeAnimator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator animation) {
+                animProgress = (Float) animation.getAnimatedValue();
+                invalidate();
+            }
+        });
+        placeAnimator.start();
     }
 
     public void resetCamera() {
@@ -165,14 +197,14 @@ public class DominoBoardView extends View {
         drawPlayerBadge(canvas, dp(64f), h - dp(17f),
                 "YOU (" + playerCardsCount + ")", playerTurn && !roundOver, 0xFF1E40AF);
 
-        if (placedTiles == null || placedTiles.isEmpty()) {
+        if (placedTiles.isEmpty()) {
             textPaint.setColor(TEXT_SOFT);
             textPaint.setTextSize(dp(12f));
             canvas.drawText("اختر كرتاً لبدء اللعب على الطاولة", w / 2f, h / 2f + dp(4f), textPaint);
             return;
         }
 
-        drawWindingChain(canvas, w, h);
+        drawNonOverlappingChain(canvas, w, h);
 
         textPaint.setColor(TEXT_SOFT);
         textPaint.setTextSize(dp(10f));
@@ -182,19 +214,19 @@ public class DominoBoardView extends View {
         textPaint.setTextAlign(Paint.Align.CENTER);
     }
 
-    private void drawWindingChain(Canvas canvas, float w, float h) {
-        float unitW = dp(26f);
-        float unitH = dp(48f);
-        float gap = dp(4f);
-        float rowStep = dp(56f);
+    private void drawNonOverlappingChain(Canvas canvas, float w, float h) {
+        float unitW = dp(24f);
+        float unitH = dp(44f);
+        float gap = dp(6f);
+        float rowStep = dp(54f);
 
-        float marginX = dp(22f);
-        float usableWidth = Math.max(dp(120f), w - marginX * 2f);
+        float leftBound = dp(20f);
+        float rightBound = w - dp(20f);
 
-        float curX = w / 2f - dp(24f) + panX;
+        float curX = w * 0.36f + panX;
         float curY = h / 2f + panY;
         int direction = 1; // 1 = يمين، -1 = يسار
-        int tilesInRow = 0;
+        int countInRow = 0;
 
         for (int i = 0; i < placedTiles.size(); i++) {
             DominoGameEngine.PlacedTile pt = placedTiles.get(i);
@@ -202,27 +234,38 @@ public class DominoBoardView extends View {
             float tw = isDouble ? unitW : unitH;
             float th = isDouble ? unitH : unitW;
 
-            if (tilesInRow > 0 && direction == 1 && curX + tw > w - marginX) {
-                curX = w - marginX - tw;
-                curY += rowStep;
-                direction = -1;
-                tilesInRow = 0;
-            } else if (tilesInRow > 0 && direction == -1 && curX < marginX) {
-                curX = marginX;
-                curY += rowStep;
-                direction = 1;
-                tilesInRow = 0;
+            if (direction == 1) {
+                if (countInRow > 0 && curX + tw > rightBound) {
+                    curY += rowStep;
+                    direction = -1;
+                    curX = rightBound - tw;
+                    countInRow = 0;
+                }
+            } else {
+                if (countInRow > 0 && curX < leftBound) {
+                    curY += rowStep;
+                    direction = 1;
+                    curX = leftBound;
+                    countInRow = 0;
+                }
             }
 
-            float top = curY - th / 2f;
-            drawSingleChainTile(canvas, pt, curX, top, tw, th, isDouble, i == lastPlacedIndex);
+            float drawLeft = curX;
+            float drawTop = curY - th / 2f;
+
+            if (i == lastPlacedIndex && animProgress < 1f) {
+                float dropOffset = (1f - animProgress) * dp(18f);
+                drawTop -= dropOffset;
+            }
+
+            drawSingleChainTile(canvas, pt, drawLeft, drawTop, tw, th, isDouble, i == lastPlacedIndex);
 
             if (direction == 1) {
                 curX += tw + gap;
             } else {
                 curX -= (tw + gap);
             }
-            tilesInRow++;
+            countInRow++;
         }
     }
 

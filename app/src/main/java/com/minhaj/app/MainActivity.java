@@ -5,8 +5,9 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioFormat;
 import android.media.AudioManager;
-import android.media.ToneGenerator;
+import android.media.AudioTrack;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.Gravity;
@@ -21,7 +22,7 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
 
-    private static final String APP_VERSION = "1.1V";
+    private static final String APP_VERSION = "1.2V";
     private static final int GOAL_SCORE = 200;
     private static final String PREFS_NAME = "domino_royal_prefs";
     private static final String KEY_PLAYER_SCORE = "player_score";
@@ -47,7 +48,6 @@ public class MainActivity extends Activity {
     private final DominoGameEngine engine = new DominoGameEngine();
     private final Handler handler = new Handler();
 
-    private ToneGenerator toneGenerator;
     private boolean soundEnabled = true;
 
     private boolean playerTurn = true;
@@ -90,47 +90,77 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
 
-        initAudio();
         loadSavedStats();
         buildUi();
         startNewRound();
     }
 
-    private void initAudio() {
-        try {
-            toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, 85);
-        } catch (Exception ignored) {
-            toneGenerator = null;
-        }
-    }
-
-    private void playSound(int type) {
-        if (!soundEnabled || toneGenerator == null) return;
-        try {
-            if (type == 1) {
-                toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 80);
-            } else if (type == 2) {
-                toneGenerator.startTone(ToneGenerator.TONE_PROP_ACK, 90);
-            } else if (type == 3) {
-                toneGenerator.startTone(ToneGenerator.TONE_PROP_NACK, 120);
-            } else if (type == 4) {
-                toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP2, 220);
-            }
-        } catch (Exception ignored) {
-        }
-    }
-
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
-        if (toneGenerator != null) {
-            try {
-                toneGenerator.release();
-            } catch (Exception ignored) {
-            }
-            toneGenerator = null;
-        }
         super.onDestroy();
+    }
+
+    // توليد صوت طقطقة كرت الضومنة ونغمات اللعبة برمجياً بدون ملفات خارجية
+    private void playDominoSound(final int kind) {
+        if (!soundEnabled) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    int sampleRate = 22050;
+                    int durationMs = (kind == 4) ? 260 : 75;
+                    int numSamples = (sampleRate * durationMs) / 1000;
+                    short[] samples = new short[numSamples];
+
+                    for (int i = 0; i < numSamples; i++) {
+                        double t = (double) i / sampleRate;
+                        double env = Math.exp(-t * ((kind == 1) ? 55.0 : 24.0));
+                        double wave = 0.0;
+
+                        if (kind == 1) {
+                            // طقطقة كرت الضومنة على الطاولة (نقرة خشبية سريعة)
+                            double f1 = 210.0 * Math.exp(-t * 18.0) + 95.0;
+                            double f2 = 640.0 * Math.exp(-t * 25.0) + 320.0;
+                            wave = 0.65 * Math.sin(2.0 * Math.PI * f1 * t)
+                                    + 0.35 * Math.sin(2.0 * Math.PI * f2 * t);
+                        } else if (kind == 2) {
+                            // صوت سحب كرت أو تأكيد
+                            double freq = 420.0 + (i * 220.0 / numSamples);
+                            wave = Math.sin(2.0 * Math.PI * freq * t);
+                        } else if (kind == 3) {
+                            // صوت تمرير أو تنبيه منخفض
+                            double freq = 240.0 - (i * 70.0 / numSamples);
+                            wave = Math.sin(2.0 * Math.PI * freq * t);
+                        } else {
+                            // نغمة فوز الجولة
+                            double freq = (i < numSamples / 2) ? 523.25 : 783.99;
+                            wave = Math.sin(2.0 * Math.PI * freq * t);
+                        }
+
+                        double val = wave * env * 28000.0;
+                        if (val > Short.MAX_VALUE) val = Short.MAX_VALUE;
+                        if (val < Short.MIN_VALUE) val = Short.MIN_VALUE;
+                        samples[i] = (short) val;
+                    }
+
+                    AudioTrack track = new AudioTrack(
+                            AudioManager.STREAM_MUSIC,
+                            sampleRate,
+                            AudioFormat.CHANNEL_OUT_MONO,
+                            AudioFormat.ENCODING_PCM_16BIT,
+                            samples.length * 2,
+                            AudioTrack.MODE_STATIC
+                    );
+                    track.write(samples, 0, samples.length);
+                    track.play();
+                    Thread.sleep(durationMs + 25);
+                    track.stop();
+                    track.release();
+                } catch (Exception ignored) {
+                }
+            }
+        }).start();
     }
 
     private void loadSavedStats() {
@@ -294,7 +324,7 @@ public class MainActivity extends Activity {
                 soundEnabled = !soundEnabled;
                 saveStats();
                 btnSound.setText(soundEnabled ? "صوت" : "صامت");
-                if (soundEnabled) playSound(2);
+                if (soundEnabled) playDominoSound(2);
             }
         });
         row1.addView(btnSound, new LinearLayout.LayoutParams(dp(46), dp(29)));
@@ -304,7 +334,7 @@ public class MainActivity extends Activity {
         btnNewRound.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                playSound(2);
+                playDominoSound(2);
                 startNewRound();
             }
         });
@@ -323,7 +353,7 @@ public class MainActivity extends Activity {
         engine.setDifficulty(next);
         saveStats();
         btnDifficulty.setText(engine.getDifficultyName());
-        playSound(2);
+        playDominoSound(2);
         Toast.makeText(this, "مستوى الروبوت: " + engine.getDifficultyName(), Toast.LENGTH_SHORT).show();
     }
 
@@ -358,7 +388,7 @@ public class MainActivity extends Activity {
 
         DominoGameEngine.Tile t = engine.getPlayerHand().get(index);
         if (!engine.canPlayTile(t)) {
-            playSound(3);
+            playDominoSound(3);
             Toast.makeText(this, "الكرت لا يطابق الأطراف المتاحة", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -375,7 +405,7 @@ public class MainActivity extends Activity {
             pendingTileIndex = index;
             sideChoiceBar.setVisibility(View.VISIBLE);
             tvStatus.setText("اختر جهة اللعب: يسار أو يمين");
-            playSound(2);
+            playDominoSound(2);
             refreshHandOnly();
         } else if (canLeft) {
             playPlayerMove(index, true);
@@ -386,7 +416,7 @@ public class MainActivity extends Activity {
 
     private void playPlayerMove(int index, boolean onLeft) {
         if (!engine.playPlayerTile(index, onLeft)) return;
-        playSound(1);
+        playDominoSound(1);
 
         pendingTileIndex = -1;
         sideChoiceBar.setVisibility(View.GONE);
@@ -403,21 +433,21 @@ public class MainActivity extends Activity {
         if (roundOver || !playerTurn) return;
 
         if (engine.hasAnyMove(engine.getPlayerHand())) {
-            playSound(3);
+            playDominoSound(3);
             Toast.makeText(this, "لديك كرت أخضر صالح للعب", Toast.LENGTH_SHORT).show();
             return;
         }
 
         if (engine.getBoneyardCount() > 0) {
             DominoGameEngine.Tile drawn = engine.drawForPlayer();
-            playSound(2);
+            playDominoSound(2);
             if (drawn != null) {
                 tvStatus.setText("سحبت [" + drawn.a + "|" + drawn.b + "]");
             }
             refreshAll();
             checkRoundFinished();
         } else {
-            playSound(3);
+            playDominoSound(3);
             tvStatus.setText("تم تمرير الدور للروبوت");
             playerTurn = false;
             pendingTileIndex = -1;
@@ -442,14 +472,14 @@ public class MainActivity extends Activity {
         if (roundOver || playerTurn) return;
 
         if (engine.drawForBotUntilPlayable()) {
-            playSound(2);
+            playDominoSound(2);
             refreshAll();
         }
 
         DominoGameEngine.BotMove move = engine.chooseBestBotMove();
 
         if (move != null && engine.executeBotMove(move)) {
-            playSound(1);
+            playDominoSound(1);
             if (checkRoundFinished()) return;
 
             playerTurn = true;
@@ -458,7 +488,7 @@ public class MainActivity extends Activity {
             checkRoundFinished();
         } else {
             if (!checkRoundFinished()) {
-                playSound(3);
+                playDominoSound(3);
                 playerTurn = true;
                 tvStatus.setText("الروبوت مرّر — دورك");
                 refreshAll();
@@ -469,7 +499,7 @@ public class MainActivity extends Activity {
     private boolean checkRoundFinished() {
         if (engine.getPlayerHand().isEmpty()) {
             roundOver = true;
-            playSound(4);
+            playDominoSound(4);
             int gained = engine.sumHandPips(engine.getBotHand());
             playerScore += gained;
             saveStats();
@@ -482,7 +512,7 @@ public class MainActivity extends Activity {
 
         if (engine.getBotHand().isEmpty()) {
             roundOver = true;
-            playSound(3);
+            playDominoSound(3);
             int gained = engine.sumHandPips(engine.getPlayerHand());
             botScore += gained;
             saveStats();
@@ -504,16 +534,16 @@ public class MainActivity extends Activity {
                 int diff = bPips - pPips;
                 playerScore += diff;
                 saveStats();
-                playSound(4);
+                playDominoSound(4);
                 tvStatus.setText("قفلت! فزت بأقل نقاط (+" + diff + ")");
             } else if (bPips < pPips) {
                 int diff = pPips - bPips;
                 botScore += diff;
                 saveStats();
-                playSound(3);
+                playDominoSound(3);
                 tvStatus.setText("قفلت! فاز الروبوت بأقل نقاط (+" + diff + ")");
             } else {
-                playSound(2);
+                playDominoSound(2);
                 tvStatus.setText("قفلت بتعادل (" + pPips + ")");
             }
             refreshAll();
