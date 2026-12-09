@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.Gravity;
@@ -19,11 +21,13 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
 
+    private static final String APP_VERSION = "1.1V";
     private static final int GOAL_SCORE = 200;
     private static final String PREFS_NAME = "domino_royal_prefs";
     private static final String KEY_PLAYER_SCORE = "player_score";
     private static final String KEY_BOT_SCORE = "bot_score";
     private static final String KEY_DIFFICULTY = "bot_difficulty";
+    private static final String KEY_SOUND_ENABLED = "sound_enabled";
 
     private static final int ROYAL_DARK = 0xFF030B1C;
     private static final int GLASS_BG = 0xFF071533;
@@ -35,12 +39,16 @@ public class MainActivity extends Activity {
     private static final int BTN_AMBER = 0xFFD97706;
     private static final int BTN_PURPLE = 0xFF6D28D9;
     private static final int BTN_RED = 0xFFDC2626;
+    private static final int BTN_TEAL = 0xFF0F766E;
 
     private static final int TEXT_BRIGHT = 0xFFF8FAFC;
     private static final int TEXT_SOFT = 0xFF93C5FD;
 
     private final DominoGameEngine engine = new DominoGameEngine();
     private final Handler handler = new Handler();
+
+    private ToneGenerator toneGenerator;
+    private boolean soundEnabled = true;
 
     private boolean playerTurn = true;
     private boolean roundOver = false;
@@ -51,11 +59,12 @@ public class MainActivity extends Activity {
 
     private TextView tvScoreboard;
     private TextView tvStatus;
-    private TextView tvGoal;
+    private TextView tvVersion;
     private LinearLayout handContainer;
     private LinearLayout sideChoiceBar;
     private Button btnDrawOrPass;
     private Button btnDifficulty;
+    private Button btnSound;
     private DominoBoardView boardView;
 
     private int dp(int val) {
@@ -81,14 +90,46 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
 
+        initAudio();
         loadSavedStats();
         buildUi();
         startNewRound();
     }
 
+    private void initAudio() {
+        try {
+            toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, 85);
+        } catch (Exception ignored) {
+            toneGenerator = null;
+        }
+    }
+
+    private void playSound(int type) {
+        if (!soundEnabled || toneGenerator == null) return;
+        try {
+            if (type == 1) {
+                toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 80);
+            } else if (type == 2) {
+                toneGenerator.startTone(ToneGenerator.TONE_PROP_ACK, 90);
+            } else if (type == 3) {
+                toneGenerator.startTone(ToneGenerator.TONE_PROP_NACK, 120);
+            } else if (type == 4) {
+                toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP2, 220);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (toneGenerator != null) {
+            try {
+                toneGenerator.release();
+            } catch (Exception ignored) {
+            }
+            toneGenerator = null;
+        }
         super.onDestroy();
     }
 
@@ -97,6 +138,7 @@ public class MainActivity extends Activity {
         playerScore = prefs.getInt(KEY_PLAYER_SCORE, 0);
         botScore = prefs.getInt(KEY_BOT_SCORE, 0);
         engine.setDifficulty(prefs.getInt(KEY_DIFFICULTY, DominoGameEngine.DIFFICULTY_HARD));
+        soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, true);
     }
 
     private void saveStats() {
@@ -105,6 +147,7 @@ public class MainActivity extends Activity {
                 .putInt(KEY_PLAYER_SCORE, playerScore)
                 .putInt(KEY_BOT_SCORE, botScore)
                 .putInt(KEY_DIFFICULTY, engine.getDifficulty())
+                .putBoolean(KEY_SOUND_ENABLED, soundEnabled)
                 .apply();
     }
 
@@ -127,7 +170,7 @@ public class MainActivity extends Activity {
         tvScoreboard.setTypeface(Typeface.DEFAULT_BOLD);
         tvScoreboard.setTextDirection(View.TEXT_DIRECTION_RTL);
         LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.2f);
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.15f);
         topBar.addView(tvScoreboard, scLp);
 
         tvStatus = new TextView(this);
@@ -140,15 +183,15 @@ public class MainActivity extends Activity {
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.2f);
         topBar.addView(tvStatus, stLp);
 
-        tvGoal = new TextView(this);
-        tvGoal.setText("Goal: " + GOAL_SCORE);
-        tvGoal.setTextColor(TEXT_SOFT);
-        tvGoal.setTextSize(11);
-        tvGoal.setTypeface(Typeface.DEFAULT_BOLD);
-        tvGoal.setGravity(Gravity.END);
-        LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.6f);
-        topBar.addView(tvGoal, gLp);
+        tvVersion = new TextView(this);
+        tvVersion.setText("Goal:" + GOAL_SCORE + " | " + APP_VERSION);
+        tvVersion.setTextColor(TEXT_SOFT);
+        tvVersion.setTextSize(10);
+        tvVersion.setTypeface(Typeface.DEFAULT_BOLD);
+        tvVersion.setGravity(Gravity.END);
+        LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.8f);
+        topBar.addView(tvVersion, vLp);
 
         LinearLayout.LayoutParams topLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -229,7 +272,7 @@ public class MainActivity extends Activity {
                 onDrawOrPass();
             }
         });
-        LinearLayout.LayoutParams drLp = new LinearLayout.LayoutParams(dp(74), dp(29));
+        LinearLayout.LayoutParams drLp = new LinearLayout.LayoutParams(dp(72), dp(29));
         drLp.rightMargin = dp(4);
         row1.addView(btnDrawOrPass, drLp);
 
@@ -240,17 +283,32 @@ public class MainActivity extends Activity {
                 cycleDifficulty();
             }
         });
-        row1.addView(btnDifficulty, new LinearLayout.LayoutParams(dp(54), dp(29)));
+        LinearLayout.LayoutParams dfLp = new LinearLayout.LayoutParams(dp(50), dp(29));
+        dfLp.rightMargin = dp(4);
+        row1.addView(btnDifficulty, dfLp);
+
+        btnSound = makeButton(soundEnabled ? "صوت" : "صامت", BTN_TEAL);
+        btnSound.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                soundEnabled = !soundEnabled;
+                saveStats();
+                btnSound.setText(soundEnabled ? "صوت" : "صامت");
+                if (soundEnabled) playSound(2);
+            }
+        });
+        row1.addView(btnSound, new LinearLayout.LayoutParams(dp(46), dp(29)));
         actionsCol.addView(row1, r1Lp);
 
         Button btnNewRound = makeButton("جولة جديدة", BTN_RED);
         btnNewRound.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                playSound(2);
                 startNewRound();
             }
         });
-        actionsCol.addView(btnNewRound, new LinearLayout.LayoutParams(dp(132), dp(29)));
+        actionsCol.addView(btnNewRound, new LinearLayout.LayoutParams(dp(176), dp(29)));
 
         bottomBar.addView(actionsCol);
 
@@ -265,6 +323,7 @@ public class MainActivity extends Activity {
         engine.setDifficulty(next);
         saveStats();
         btnDifficulty.setText(engine.getDifficultyName());
+        playSound(2);
         Toast.makeText(this, "مستوى الروبوت: " + engine.getDifficultyName(), Toast.LENGTH_SHORT).show();
     }
 
@@ -299,6 +358,7 @@ public class MainActivity extends Activity {
 
         DominoGameEngine.Tile t = engine.getPlayerHand().get(index);
         if (!engine.canPlayTile(t)) {
+            playSound(3);
             Toast.makeText(this, "الكرت لا يطابق الأطراف المتاحة", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -315,6 +375,7 @@ public class MainActivity extends Activity {
             pendingTileIndex = index;
             sideChoiceBar.setVisibility(View.VISIBLE);
             tvStatus.setText("اختر جهة اللعب: يسار أو يمين");
+            playSound(2);
             refreshHandOnly();
         } else if (canLeft) {
             playPlayerMove(index, true);
@@ -325,6 +386,7 @@ public class MainActivity extends Activity {
 
     private void playPlayerMove(int index, boolean onLeft) {
         if (!engine.playPlayerTile(index, onLeft)) return;
+        playSound(1);
 
         pendingTileIndex = -1;
         sideChoiceBar.setVisibility(View.GONE);
@@ -341,18 +403,21 @@ public class MainActivity extends Activity {
         if (roundOver || !playerTurn) return;
 
         if (engine.hasAnyMove(engine.getPlayerHand())) {
+            playSound(3);
             Toast.makeText(this, "لديك كرت أخضر صالح للعب", Toast.LENGTH_SHORT).show();
             return;
         }
 
         if (engine.getBoneyardCount() > 0) {
             DominoGameEngine.Tile drawn = engine.drawForPlayer();
+            playSound(2);
             if (drawn != null) {
                 tvStatus.setText("سحبت [" + drawn.a + "|" + drawn.b + "]");
             }
             refreshAll();
             checkRoundFinished();
         } else {
+            playSound(3);
             tvStatus.setText("تم تمرير الدور للروبوت");
             playerTurn = false;
             pendingTileIndex = -1;
@@ -376,10 +441,15 @@ public class MainActivity extends Activity {
     private void runBotTurn() {
         if (roundOver || playerTurn) return;
 
-        engine.drawForBotUntilPlayable();
+        if (engine.drawForBotUntilPlayable()) {
+            playSound(2);
+            refreshAll();
+        }
+
         DominoGameEngine.BotMove move = engine.chooseBestBotMove();
 
         if (move != null && engine.executeBotMove(move)) {
+            playSound(1);
             if (checkRoundFinished()) return;
 
             playerTurn = true;
@@ -388,6 +458,7 @@ public class MainActivity extends Activity {
             checkRoundFinished();
         } else {
             if (!checkRoundFinished()) {
+                playSound(3);
                 playerTurn = true;
                 tvStatus.setText("الروبوت مرّر — دورك");
                 refreshAll();
@@ -398,6 +469,7 @@ public class MainActivity extends Activity {
     private boolean checkRoundFinished() {
         if (engine.getPlayerHand().isEmpty()) {
             roundOver = true;
+            playSound(4);
             int gained = engine.sumHandPips(engine.getBotHand());
             playerScore += gained;
             saveStats();
@@ -410,6 +482,7 @@ public class MainActivity extends Activity {
 
         if (engine.getBotHand().isEmpty()) {
             roundOver = true;
+            playSound(3);
             int gained = engine.sumHandPips(engine.getPlayerHand());
             botScore += gained;
             saveStats();
@@ -431,13 +504,16 @@ public class MainActivity extends Activity {
                 int diff = bPips - pPips;
                 playerScore += diff;
                 saveStats();
+                playSound(4);
                 tvStatus.setText("قفلت! فزت بأقل نقاط (+" + diff + ")");
             } else if (bPips < pPips) {
                 int diff = pPips - bPips;
                 botScore += diff;
                 saveStats();
+                playSound(3);
                 tvStatus.setText("قفلت! فاز الروبوت بأقل نقاط (+" + diff + ")");
             } else {
+                playSound(2);
                 tvStatus.setText("قفلت بتعادل (" + pPips + ")");
             }
             refreshAll();
@@ -451,6 +527,7 @@ public class MainActivity extends Activity {
         tvScoreboard.setText("أنت: " + playerScore + "  |  روبوت: " + botScore
                 + "  •  سحب: " + engine.getBoneyardCount());
         btnDifficulty.setText(engine.getDifficultyName());
+        btnSound.setText(soundEnabled ? "صوت" : "صامت");
 
         if (roundOver) {
             btnDrawOrPass.setText("انتهت");
