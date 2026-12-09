@@ -114,18 +114,18 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG_DARK);
-        root.setPadding(dp(10), dp(12), dp(10), dp(12));
+        root.setPadding(dp(8), dp(8), dp(8), dp(8));
         setContentView(root);
 
-        // البطاقة العلوية: النقاط والحالة
+        // البطاقة العلوية المضغوطة لإعطاء مساحة أكبر للطاولة
         LinearLayout topCard = new LinearLayout(this);
         topCard.setOrientation(LinearLayout.VERTICAL);
-        topCard.setPadding(dp(10), dp(8), dp(10), dp(8));
-        topCard.setBackground(makeRounded(SURFACE, 0xFF334155, 14, 1));
+        topCard.setPadding(dp(8), dp(6), dp(8), dp(6));
+        topCard.setBackground(makeRounded(SURFACE, 0xFF334155, 12, 1));
 
         tvScores = new TextView(this);
         tvScores.setTextColor(TEXT_MAIN);
-        tvScores.setTextSize(15);
+        tvScores.setTextSize(14);
         tvScores.setTypeface(Typeface.DEFAULT_BOLD);
         tvScores.setGravity(Gravity.CENTER);
         tvScores.setTextDirection(View.TEXT_DIRECTION_RTL);
@@ -133,41 +133,41 @@ public class MainActivity extends Activity {
 
         tvStatus = new TextView(this);
         tvStatus.setTextColor(0xFFFACC15);
-        tvStatus.setTextSize(14);
+        tvStatus.setTextSize(13);
         tvStatus.setTypeface(Typeface.DEFAULT_BOLD);
         tvStatus.setGravity(Gravity.CENTER);
         tvStatus.setTextDirection(View.TEXT_DIRECTION_RTL);
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        stLp.topMargin = dp(4);
+        stLp.topMargin = dp(2);
         topCard.addView(tvStatus, stLp);
 
         tvCounts = new TextView(this);
         tvCounts.setTextColor(TEXT_MUTED);
-        tvCounts.setTextSize(12);
+        tvCounts.setTextSize(11);
         tvCounts.setGravity(Gravity.CENTER);
         tvCounts.setTextDirection(View.TEXT_DIRECTION_RTL);
         LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        cLp.topMargin = dp(3);
+        cLp.topMargin = dp(2);
         topCard.addView(tvCounts, cLp);
 
         root.addView(topCard, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        // طاولة اللعب الوسطى
+        // طاولة اللعب الموسّعة
         boardCanvas = new BoardCanvas(this);
         LinearLayout.LayoutParams boardLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
-        boardLp.topMargin = dp(8);
-        boardLp.bottomMargin = dp(8);
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.45f);
+        boardLp.topMargin = dp(6);
+        boardLp.bottomMargin = dp(6);
         root.addView(boardCanvas, boardLp);
 
         // شريط اختيار جهة اللعب (يسار أو يمين) إذا الكرت يركب على الطرفين
         sideChoiceBar = new LinearLayout(this);
         sideChoiceBar.setOrientation(LinearLayout.HORIZONTAL);
         sideChoiceBar.setVisibility(View.GONE);
-        sideChoiceBar.setPadding(0, 0, 0, dp(6));
+        sideChoiceBar.setPadding(0, 0, 0, dp(4));
 
         Button btnPlayLeft = makeActionButton("العب يسار ⬅", ACCENT_BLUE);
         btnPlayLeft.setOnClickListener(new View.OnClickListener() {
@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(0, dp(40), 1f);
+        LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(0, dp(38), 1f);
         lLp.rightMargin = dp(6);
         sideChoiceBar.addView(btnPlayLeft, lLp);
 
@@ -191,27 +191,27 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        sideChoiceBar.addView(btnPlayRight, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        sideChoiceBar.addView(btnPlayRight, new LinearLayout.LayoutParams(0, dp(38), 1f));
         root.addView(sideChoiceBar);
 
         // منطقة كروت اللاعب القابلة للتمرير الأفقي
         LinearLayout handBox = new LinearLayout(this);
         handBox.setOrientation(LinearLayout.VERTICAL);
-        handBox.setPadding(dp(8), dp(8), dp(8), dp(8));
-        handBox.setBackground(makeRounded(SURFACE, 0xFF334155, 14, 1));
+        handBox.setPadding(dp(8), dp(6), dp(8), dp(6));
+        handBox.setBackground(makeRounded(SURFACE, 0xFF334155, 12, 1));
 
         TextView handTitle = new TextView(this);
         handTitle.setText("كروتك (اضغط على الكرت للعب):");
         handTitle.setTextColor(TEXT_MUTED);
-        handTitle.setTextSize(12);
+        handTitle.setTextSize(11);
         handTitle.setTextDirection(View.TEXT_DIRECTION_RTL);
         handBox.addView(handTitle);
 
         HorizontalScrollView scroll = new HorizontalScrollView(this);
         scroll.setHorizontalScrollBarEnabled(false);
         LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(104));
-        scLp.topMargin = dp(6);
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(90));
+        scLp.topMargin = dp(4);
 
         handContainer = new LinearLayout(this);
         handContainer.setOrientation(LinearLayout.HORIZONTAL);
@@ -227,7 +227,7 @@ public class MainActivity extends Activity {
         bottomControls.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams botCtrlLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        botCtrlLp.topMargin = dp(8);
+        botCtrlLp.topMargin = dp(6);
 
         btnDrawOrPass = makeActionButton("اسحب كرت", ACCENT_AMBER);
         btnDrawOrPass.setOnClickListener(new View.OnClickListener() {
@@ -236,8 +236,8 @@ public class MainActivity extends Activity {
                 onDrawOrPassClicked();
             }
         });
-        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(0, dp(46), 1.2f);
-        dLp.rightMargin = dp(8);
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(0, dp(42), 1.2f);
+        dLp.rightMargin = dp(6);
         bottomControls.addView(btnDrawOrPass, dLp);
 
         Button btnNewRound = makeActionButton("جولة جديدة", ACCENT_RED);
@@ -247,7 +247,7 @@ public class MainActivity extends Activity {
                 startNewRound();
             }
         });
-        bottomControls.addView(btnNewRound, new LinearLayout.LayoutParams(0, dp(46), 1f));
+        bottomControls.addView(btnNewRound, new LinearLayout.LayoutParams(0, dp(42), 1f));
 
         root.addView(bottomControls, botCtrlLp);
 
@@ -266,7 +266,6 @@ public class MainActivity extends Activity {
         selectedIndex = -1;
         sideChoiceBar.setVisibility(View.GONE);
 
-        // إنشاء 28 كرت ضومنة كامل
         for (int i = 0; i <= 6; i++) {
             for (int j = i; j <= 6; j++) {
                 boneyard.add(new Tile(i, j));
@@ -279,7 +278,6 @@ public class MainActivity extends Activity {
             botHand.add(boneyard.remove(0));
         }
 
-        // تحديد البادئ بأعلى دبل أو أكبر مجموع نقاط
         int bestPlayerDouble = highestDouble(playerHand);
         int bestBotDouble = highestDouble(botHand);
 
@@ -427,13 +425,12 @@ public class MainActivity extends Activity {
             public void run() {
                 executeBotTurn();
             }
-        }, 700);
+        }, 650);
     }
 
     private void executeBotTurn() {
         if (roundOver || playerTurn) return;
 
-        // الروبوت يسحب حتى يجد كرتاً صالحاً أو تفرغ الكومة
         while (!hasAnyValidMove(botHand) && !boneyard.isEmpty()) {
             botHand.add(boneyard.remove(0));
             refreshUI();
@@ -441,28 +438,38 @@ public class MainActivity extends Activity {
 
         int bestIdx = -1;
         boolean bestLeft = true;
-        int bestWeight = -1;
+        int bestScore = Integer.MIN_VALUE;
 
         for (int i = 0; i < botHand.size(); i++) {
             Tile t = botHand.get(i);
-            int weight = t.pips() + (t.isDouble() ? 8 : 0);
+            int basePoints = t.pips() * 2 + (t.isDouble() ? 10 : 0);
 
             if (chain.isEmpty()) {
-                if (weight > bestWeight) {
-                    bestWeight = weight;
+                int followSupport = countMatchingInHand(botHand, i, t.a) + countMatchingInHand(botHand, i, t.b);
+                int score = basePoints + followSupport * 6;
+                if (score > bestScore) {
+                    bestScore = score;
                     bestIdx = i;
                     bestLeft = true;
                 }
             } else {
-                if (t.matches(leftEnd) && weight > bestWeight) {
-                    bestWeight = weight;
-                    bestIdx = i;
-                    bestLeft = true;
+                if (t.matches(leftEnd)) {
+                    int newLeft = (t.a == leftEnd) ? t.b : t.a;
+                    int score = evaluateBotPlacement(botHand, i, t, newLeft, rightEnd, basePoints);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestIdx = i;
+                        bestLeft = true;
+                    }
                 }
-                if (t.matches(rightEnd) && weight > bestWeight) {
-                    bestWeight = weight;
-                    bestIdx = i;
-                    bestLeft = false;
+                if (t.matches(rightEnd)) {
+                    int newRight = (t.a == rightEnd) ? t.b : t.a;
+                    int score = evaluateBotPlacement(botHand, i, t, leftEnd, newRight, basePoints);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestIdx = i;
+                        bestLeft = false;
+                    }
                 }
             }
         }
@@ -477,12 +484,42 @@ public class MainActivity extends Activity {
             refreshUI();
             checkBlockedGame();
         } else {
-            // الروبوت يمرر الدور
             if (checkBlockedGame()) return;
             playerTurn = true;
             setStatus("الروبوت مرّر الدور — دورك الآن");
             refreshUI();
         }
+    }
+
+    // تقييم تكتيكي للروبوت: التخلص من الثقيل + الحفاظ على أرقام يقدر يكمّل بها + الحذر من فتح أرقام عالية
+    private int evaluateBotPlacement(List<Tile> hand, int skipIdx, Tile played,
+                                     int newLeft, int newRight, int basePoints) {
+        int score = basePoints;
+        int supportLeft = countMatchingInHand(hand, skipIdx, newLeft);
+        int supportRight = countMatchingInHand(hand, skipIdx, newRight);
+        score += (supportLeft + supportRight) * 7;
+
+        // مكافأة إضافية إذا تبقى للروبوت كرت واحد أو صفر بعد هذه النقلة
+        if (hand.size() - 1 == 0) {
+            score += 100;
+        } else if (hand.size() - 1 == 1) {
+            score += 20;
+        }
+
+        // تجنب ترك أرقام عالية مكشوفة إذا لم يكن الروبوت يملك دعماً لها
+        if (supportLeft == 0 && newLeft >= 5) score -= 8;
+        if (supportRight == 0 && newRight >= 5) score -= 8;
+
+        return score;
+    }
+
+    private int countMatchingInHand(List<Tile> hand, int skipIdx, int val) {
+        int count = 0;
+        for (int i = 0; i < hand.size(); i++) {
+            if (i == skipIdx) continue;
+            if (hand.get(i).matches(val)) count++;
+        }
+        return count;
     }
 
     private boolean hasAnyValidMove(List<Tile> hand) {
@@ -585,8 +622,8 @@ public class MainActivity extends Activity {
                 }
             });
 
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(54), dp(96));
-            if (i > 0) lp.leftMargin = dp(8);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(50), dp(84));
+            if (i > 0) lp.leftMargin = dp(7);
             handContainer.addView(tileView, lp);
         }
     }
@@ -615,7 +652,6 @@ public class MainActivity extends Activity {
         return gd;
     }
 
-    // رسم كرت الضومنة في يد اللاعب بنقاط حقيقية
     private class DominoTileView extends View {
         private final int topVal;
         private final int bottomVal;
@@ -656,10 +692,9 @@ public class MainActivity extends Activity {
             }
             canvas.drawRoundRect(rect, dp(8), dp(8), borderPaint);
 
-            // الخط الفاصل في منتصف الكرت
             pipPaint.setColor(0xFF1E293B);
             pipPaint.setStrokeWidth(dp(2));
-            canvas.drawLine(dp(8), h / 2f, w - dp(8), h / 2f, pipPaint);
+            canvas.drawLine(dp(7), h / 2f, w - dp(7), h / 2f, pipPaint);
 
             drawPips(canvas, topVal, 0, 0, w, h / 2f);
             drawPips(canvas, bottomVal, 0, h / 2f, w, h / 2f);
@@ -668,7 +703,7 @@ public class MainActivity extends Activity {
         private void drawPips(Canvas c, int val, float x, float y, float w, float h) {
             pipPaint.setStyle(Paint.Style.FILL);
             pipPaint.setColor(pipColor(val));
-            float r = Math.min(w, h) * 0.09f;
+            float r = Math.min(w, h) * 0.095f;
             float cx = x + w / 2f;
             float cy = y + h / 2f;
             float dx = w * 0.26f;
@@ -690,7 +725,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    // طاولة اللعب لعرض سلسلة الكروت الملعوبة
     private class BoardCanvas extends View {
         private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -714,8 +748,8 @@ public class MainActivity extends Activity {
             tileStroke.setStyle(Paint.Style.STROKE);
             tileStroke.setStrokeWidth(dp(2));
 
-            textPaint.setColor(0xFFCBD5E1);
-            textPaint.setTextSize(dp(14));
+            textPaint.setColor(0xFFE2E8F0);
+            textPaint.setTextSize(dp(13));
             textPaint.setTextAlign(Paint.Align.CENTER);
         }
 
@@ -748,21 +782,20 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            // حساب العرض الكلي للسلسلة
-            float unitW = dp(38);
-            float unitH = dp(74);
-            float gap = dp(4);
+            float unitW = dp(46);
+            float unitH = dp(88);
+            float gap = dp(5);
             float totalW = 0f;
             for (PlayedTile pt : chain) {
                 totalW += (pt.isDouble() ? unitW : unitH) + gap;
             }
 
-            float maxScroll = Math.max(0f, (totalW - w) / 2f + dp(24));
+            float maxScroll = Math.max(0f, (totalW - w) / 2f + dp(28));
             if (scrollX > maxScroll) scrollX = maxScroll;
             if (scrollX < -maxScroll) scrollX = -maxScroll;
 
             float startX = (w - totalW) / 2f + scrollX;
-            float centerY = h / 2f;
+            float centerY = h / 2f + dp(6);
 
             for (int i = 0; i < chain.size(); i++) {
                 PlayedTile pt = chain.get(i);
@@ -776,7 +809,7 @@ public class MainActivity extends Activity {
                 canvas.drawRoundRect(r, dp(6), dp(6), tileStroke);
 
                 pipPaint.setColor(0xFF1E293B);
-                pipPaint.setStrokeWidth(dp(1));
+                pipPaint.setStrokeWidth(dp(1.5f));
                 if (dbl) {
                     canvas.drawLine(startX + dp(4), centerY, startX + tw - dp(4), centerY, pipPaint);
                     drawBoardPips(canvas, pt.left, startX, top, tw, th / 2f);
@@ -791,9 +824,8 @@ public class MainActivity extends Activity {
                 startX += tw + gap;
             }
 
-            // عرض رقمي الطرفين في أعلى الطاولة
             canvas.drawText("الطرف الأيسر: [" + leftEnd + "]   •   الطرف الأيمن: [" + rightEnd + "] (اسحب الطاولة يمين/يسار)",
-                    w / 2f, dp(22), textPaint);
+                    w / 2f, dp(20), textPaint);
         }
 
         private void drawBoardPips(Canvas c, int val, float x, float y, float w, float h) {
