@@ -38,7 +38,6 @@ public class MainActivity extends Activity {
     private static final int TEXT_MAIN = 0xFFF8FAFC;
     private static final int TEXT_MUTED = 0xFF94A3B8;
 
-    // مسارات اللعب: 0 = غرب/يسار، 1 = شرق/يمين، 2 = شمال، 3 = جنوب
     private static final int DIR_WEST = 0;
     private static final int DIR_EAST = 1;
     private static final int DIR_NORTH = 2;
@@ -76,20 +75,16 @@ public class MainActivity extends Activity {
             this.right = right;
             this.dir = dir;
         }
-
-        boolean isDouble() {
-            return left == right;
-        }
     }
 
     private final List<Tile> boneyard = new ArrayList<Tile>();
     private final List<Tile> playerHand = new ArrayList<Tile>();
     private final List<Tile> botHand = new ArrayList<Tile>();
 
-    private final List<PlayedTile> westChain = new ArrayList<PlayedTile>();
-    private final List<PlayedTile> eastChain = new ArrayList<PlayedTile>();
-    private final List<PlayedTile> northChain = new ArrayList<PlayedTile>();
-    private final List<PlayedTile> southChain = new ArrayList<PlayedTile>();
+    private final List<PlacedTile> westChain = new ArrayList<PlacedTile>();
+    private final List<PlacedTile> eastChain = new ArrayList<PlacedTile>();
+    private final List<PlacedTile> northChain = new ArrayList<PlacedTile>();
+    private final List<PlacedTile> southChain = new ArrayList<PlacedTile>();
 
     private final Handler handler = new Handler();
     private final Random random = new Random();
@@ -124,6 +119,25 @@ public class MainActivity extends Activity {
         return val * getResources().getDisplayMetrics().density;
     }
 
+    private int colorForPip(int val) {
+        switch (val) {
+            case 1:
+                return 0xFFDC2626;
+            case 2:
+                return 0xFF2563EB;
+            case 3:
+                return 0xFF16A34A;
+            case 4:
+                return 0xFFD97706;
+            case 5:
+                return 0xFF7C3AED;
+            case 6:
+                return 0xFF0F172A;
+            default:
+                return 0xFF0F172A;
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -134,7 +148,6 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
 
-        // البدء بوضع العرض تلقائياً وتوفير زر تبديل فوري
         applyOrientation(landscapeMode);
 
         LinearLayout root = new LinearLayout(this);
@@ -143,7 +156,6 @@ public class MainActivity extends Activity {
         root.setPadding(dp(8), dp(6), dp(8), dp(6));
         setContentView(root);
 
-        // الشريط العلوي: النقاط، الحالة، وزر العرض
         LinearLayout topCard = new LinearLayout(this);
         topCard.setOrientation(LinearLayout.HORIZONTAL);
         topCard.setGravity(Gravity.CENTER_VERTICAL);
@@ -192,7 +204,6 @@ public class MainActivity extends Activity {
         root.addView(topCard, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        // طاولة اللعب (تدعم العرض الأفقي والشمال والجنوب والسحب)
         boardCanvas = new BoardCanvas(this);
         LinearLayout.LayoutParams boardLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.55f);
@@ -200,7 +211,6 @@ public class MainActivity extends Activity {
         boardLp.bottomMargin = dp(5);
         root.addView(boardCanvas, boardLp);
 
-        // شريط اختيار الاتجاه: شمال / جنوب / غرب / شرق
         dirChoiceBar = new LinearLayout(this);
         dirChoiceBar.setOrientation(LinearLayout.HORIZONTAL);
         dirChoiceBar.setVisibility(View.GONE);
@@ -244,7 +254,6 @@ public class MainActivity extends Activity {
         dirChoiceBar.addView(btnEast, dirLp(false));
         root.addView(dirChoiceBar);
 
-        // منطقة الكروت السفلية
         LinearLayout handBox = new LinearLayout(this);
         handBox.setOrientation(LinearLayout.VERTICAL);
         handBox.setPadding(dp(8), dp(5), dp(8), dp(5));
@@ -272,7 +281,6 @@ public class MainActivity extends Activity {
         root.addView(handBox, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        // أزرار السحب والجولة الجديدة
         LinearLayout bottomControls = new LinearLayout(this);
         bottomControls.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams botCtrlLp = new LinearLayout.LayoutParams(
@@ -587,11 +595,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ذكاء روبوت محسّن: يوازن بين التخلص من النقاط الكبيرة، فتح/إغلاق الأطراف، وحماية نفسه من الحبس
     private int scoreBotMove(List<Tile> hand, int skipIdx, Tile t, int dir) {
         int score = t.pips() * 3 + (t.isDouble() ? 12 : 0);
 
-        // إنهاء اليد أو الاقتراب من النهاية
         if (hand.size() - 1 == 0) score += 120;
         else if (hand.size() - 1 == 1) score += 25;
 
@@ -601,16 +607,13 @@ public class MainActivity extends Activity {
         int newExposedVal = (nextEnd != -1 && t.a == nextEnd) ? t.b : t.a;
         if (t.isDouble()) newExposedVal = t.a;
 
-        // كم كرت متبقٍ في يد الروبوت يطابق القيمة الجديدة؟
         int support = countMatchingInHand(hand, skipIdx, newExposedVal);
         score += support * 8;
 
-        // تقليل المخاطرة إذا ترك قيمة عالية لا يملك دعماً لها
         if (support == 0 && newExposedVal >= 5) {
             score -= 10;
         }
 
-        // تشجيع فتح مسار شمال/جنوب عندما يملك الروبوت دبلات أو دعماً لأرقام إضافية
         if (t.isDouble() && countDoublesInHand(hand, skipIdx) > 0) {
             score += 9;
         }
@@ -834,7 +837,7 @@ public class MainActivity extends Activity {
 
         private void drawPips(Canvas c, int val, float x, float y, float w, float h) {
             pipPaint.setStyle(Paint.Style.FILL);
-            pipPaint.setColor(pipColor(val));
+            pipPaint.setColor(colorForPip(val));
             float r = Math.min(w, h) * 0.095f;
             float cx = x + w / 2f;
             float cy = y + h / 2f;
@@ -925,28 +928,24 @@ public class MainActivity extends Activity {
             float stepH = dpFloat(56f);
             float stepV = dpFloat(48f);
 
-            // الكروت الشرقية (يمين المركز)
             float curX = cx;
             for (PlayedTile pt : eastChain) {
                 drawHorizontalTile(canvas, pt, curX, cy);
                 curX += stepH;
             }
 
-            // الكروت الغربية (يسار المركز)
             curX = cx - stepH;
             for (PlayedTile pt : westChain) {
                 drawHorizontalTile(canvas, pt, curX, cy);
                 curX -= stepH;
             }
 
-            // الكروت الشمالية (أعلى المركز)
             float curY = cy - stepV;
             for (PlayedTile pt : northChain) {
                 drawVerticalTile(canvas, pt, cx, curY);
                 curY -= stepV;
             }
 
-            // الكروت الجنوبية (أسفل المركز)
             curY = cy + stepV;
             for (PlayedTile pt : southChain) {
                 drawVerticalTile(canvas, pt, cx, curY);
@@ -992,7 +991,7 @@ public class MainActivity extends Activity {
 
         private void drawBoardPips(Canvas c, int val, float x, float y, float w, float h) {
             pipPaint.setStyle(Paint.Style.FILL);
-            pipPaint.setColor(pipColor(val));
+            pipPaint.setColor(colorForPip(val));
             float r = Math.min(w, h) * 0.11f;
             float cx = x + w / 2f;
             float cy = y + h / 2f;
@@ -1012,18 +1011,6 @@ public class MainActivity extends Activity {
                 c.drawCircle(cx - dx, cy, r, pipPaint);
                 c.drawCircle(cx + dx, cy, r, pipPaint);
             }
-        }
-    }
-
-    private int pipColor(int val) {
-        switch (val) {
-            case 1: return 0xFFDC2626;
-            case 2: return 0xFF2563EB;
-            case 3: return 0xFF16A34A;
-            case 4: return 0xFFD97706;
-            case 5: return 0xFF7C3AED;
-            case 6: return 0xFF0F172A;
-            default: return 0xFF0F172A;
         }
     }
 }
