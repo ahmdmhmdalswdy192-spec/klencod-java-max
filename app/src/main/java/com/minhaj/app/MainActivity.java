@@ -6,6 +6,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -31,18 +32,20 @@ public class MainActivity extends Activity {
 
     private static final int GOAL_SCORE = 200;
 
-    private static final int NAVY_DARK = 0xFF040D21;
-    private static final int NAVY_MID = 0xFF0A2351;
-    private static final int NAVY_GLOW = 0xFF143D8A;
-    private static final int PANEL_BG = 0xFF081736;
-    private static final int PANEL_BORDER = 0xFF1E40AF;
+    private static final int ROYAL_DARK = 0xFF030B1C;
+    private static final int ROYAL_MID = 0xFF092254;
+    private static final int ROYAL_LIGHT = 0xFF154399;
+    private static final int GLASS_BG = 0xFF071533;
+    private static final int GLASS_BORDER = 0xFF254E9E;
+    private static final int GOLD_ACTIVE = 0xFFFBBF24;
 
-    private static final int ACCENT_BLUE = 0xFF2563EB;
-    private static final int ACCENT_GREEN = 0xFF16A34A;
-    private static final int ACCENT_AMBER = 0xFFD97706;
-    private static final int ACCENT_RED = 0xFFDC2626;
-    private static final int TEXT_MAIN = 0xFFF8FAFC;
-    private static final int TEXT_MUTED = 0xFF93C5FD;
+    private static final int BTN_BLUE = 0xFF1D4ED8;
+    private static final int BTN_GREEN = 0xFF15803D;
+    private static final int BTN_AMBER = 0xFFD97706;
+    private static final int BTN_RED = 0xFFDC2626;
+
+    private static final int TEXT_BRIGHT = 0xFFF8FAFC;
+    private static final int TEXT_SOFT = 0xFF93C5FD;
 
     private static class Tile {
         final int a;
@@ -97,13 +100,13 @@ public class MainActivity extends Activity {
     private int playerScore = 0;
     private int botScore = 0;
 
-    private TextView tvScoreboard;
-    private TextView tvGoal;
+    private TextView tvScores;
     private TextView tvStatus;
+    private TextView tvGoal;
     private LinearLayout handContainer;
     private LinearLayout sideChoiceBar;
     private Button btnDrawOrPass;
-    private DominoStageView stageView;
+    private LuxuryTableView tableView;
 
     private int dp(int val) {
         return Math.round(val * getResources().getDisplayMetrics().density);
@@ -141,8 +144,8 @@ public class MainActivity extends Activity {
             getWindow().setFlags(
                     WindowManager.LayoutParams.FLAG_FULLSCREEN,
                     WindowManager.LayoutParams.FLAG_FULLSCREEN);
-            getWindow().setStatusBarColor(NAVY_DARK);
-            getWindow().setNavigationBarColor(NAVY_DARK);
+            getWindow().setStatusBarColor(ROYAL_DARK);
+            getWindow().setNavigationBarColor(ROYAL_DARK);
         } catch (Exception ignored) {
         }
 
@@ -151,73 +154,73 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
 
-        buildUi();
+        buildLuxuryUi();
         startNewRound();
     }
 
-    private void buildUi() {
+    private void buildLuxuryUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(NAVY_DARK);
+        root.setBackgroundColor(ROYAL_DARK);
         root.setPadding(dp(6), dp(4), dp(6), dp(4));
         setContentView(root);
 
-        // شريط علوي رفيع وواضح شبيه بالصورة (نقاط + هدف + حالة)
+        // الشريط العلوي الفخم: النتائج + الحالة + الهدف
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setPadding(dp(8), dp(3), dp(8), dp(3));
-        topBar.setBackground(makeRounded(PANEL_BG, PANEL_BORDER, 8, 1));
+        topBar.setPadding(dp(10), dp(4), dp(10), dp(4));
+        topBar.setBackground(makePanelDrawable(GLASS_BG, GLASS_BORDER, 9));
 
-        tvScoreboard = new TextView(this);
-        tvScoreboard.setTextColor(TEXT_MAIN);
-        tvScoreboard.setTextSize(11);
-        tvScoreboard.setTypeface(Typeface.DEFAULT_BOLD);
-        tvScoreboard.setTextDirection(View.TEXT_DIRECTION_RTL);
-        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        topBar.addView(tvScoreboard, sbLp);
+        tvScores = new TextView(this);
+        tvScores.setTextColor(TEXT_BRIGHT);
+        tvScores.setTextSize(11);
+        tvScores.setTypeface(Typeface.DEFAULT_BOLD);
+        tvScores.setTextDirection(View.TEXT_DIRECTION_RTL);
+        LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.15f);
+        topBar.addView(tvScores, scLp);
 
         tvStatus = new TextView(this);
-        tvStatus.setTextColor(0xFFFACC15);
+        tvStatus.setTextColor(GOLD_ACTIVE);
         tvStatus.setTextSize(11);
         tvStatus.setTypeface(Typeface.DEFAULT_BOLD);
         tvStatus.setGravity(Gravity.CENTER);
         tvStatus.setTextDirection(View.TEXT_DIRECTION_RTL);
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f);
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.25f);
         topBar.addView(tvStatus, stLp);
 
         tvGoal = new TextView(this);
         tvGoal.setText("Goal: " + GOAL_SCORE);
-        tvGoal.setTextColor(TEXT_MUTED);
+        tvGoal.setTextColor(TEXT_SOFT);
         tvGoal.setTextSize(11);
         tvGoal.setTypeface(Typeface.DEFAULT_BOLD);
         tvGoal.setGravity(Gravity.END);
         LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f);
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.65f);
         topBar.addView(tvGoal, gLp);
 
-        LinearLayout.LayoutParams topLp = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams topParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        topLp.weight = 0f;
-        root.addView(topBar, topLp);
+        topParams.weight = 0f;
+        root.addView(topBar, topParams);
 
-        // طاولة اللعب الرئيسية بالخلفية الزرقاء واللاعبين والسلسلة
-        stageView = new DominoStageView(this);
-        LinearLayout.LayoutParams stgLp = new LinearLayout.LayoutParams(
+        // طاولة اللعب الرئيسية
+        tableView = new LuxuryTableView(this);
+        LinearLayout.LayoutParams tblParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
-        stgLp.topMargin = dp(3);
-        stgLp.bottomMargin = dp(3);
-        root.addView(stageView, stgLp);
+        tblParams.topMargin = dp(3);
+        tblParams.bottomMargin = dp(3);
+        root.addView(tableView, tblParams);
 
-        // اختيار يسار/يمين عند الحاجة فقط
+        // اختيار الجهة عند إمكانية اللعب يساراً أو يميناً بقيم مختلفة
         sideChoiceBar = new LinearLayout(this);
         sideChoiceBar.setOrientation(LinearLayout.HORIZONTAL);
         sideChoiceBar.setVisibility(View.GONE);
         sideChoiceBar.setPadding(0, 0, 0, dp(2));
 
-        Button btnLeft = makeActionButton("يسار ⬅", ACCENT_BLUE);
+        Button btnLeft = makeLuxuryButton("يسار ⬅", BTN_BLUE);
         btnLeft.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -230,7 +233,7 @@ public class MainActivity extends Activity {
         lLp.rightMargin = dp(6);
         sideChoiceBar.addView(btnLeft, lLp);
 
-        Button btnRight = makeActionButton("➡ يمين", ACCENT_GREEN);
+        Button btnRight = makeLuxuryButton("➡ يمين", BTN_GREEN);
         btnRight.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -240,59 +243,59 @@ public class MainActivity extends Activity {
             }
         });
         sideChoiceBar.addView(btnRight, new LinearLayout.LayoutParams(0, dp(28), 1f));
-        LinearLayout.LayoutParams chLp = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams choiceParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        chLp.weight = 0f;
-        root.addView(sideChoiceBar, chLp);
+        choiceParams.weight = 0f;
+        root.addView(sideChoiceBar, choiceParams);
 
-        // الشريط السفلي: كروت اللاعب + أزرار السحب والجولة الجديدة
-        LinearLayout bottomStrip = new LinearLayout(this);
-        bottomStrip.setOrientation(LinearLayout.HORIZONTAL);
-        bottomStrip.setGravity(Gravity.CENTER_VERTICAL);
-        bottomStrip.setPadding(dp(6), dp(3), dp(6), dp(3));
-        bottomStrip.setBackground(makeRounded(PANEL_BG, PANEL_BORDER, 8, 1));
+        // الشريط السفلي: كروت اللاعب + أزرار التحكم
+        LinearLayout bottomBar = new LinearLayout(this);
+        bottomBar.setOrientation(LinearLayout.HORIZONTAL);
+        bottomBar.setGravity(Gravity.CENTER_VERTICAL);
+        bottomBar.setPadding(dp(8), dp(4), dp(8), dp(4));
+        bottomBar.setBackground(makePanelDrawable(GLASS_BG, GLASS_BORDER, 9));
 
-        HorizontalScrollView scroll = new HorizontalScrollView(this);
-        scroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(
-                0, dp(60), 1f);
-        scLp.rightMargin = dp(6);
+        HorizontalScrollView handScroll = new HorizontalScrollView(this);
+        handScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout.LayoutParams hsLp = new LinearLayout.LayoutParams(
+                0, dp(64), 1f);
+        hsLp.rightMargin = dp(8);
 
         handContainer = new LinearLayout(this);
         handContainer.setOrientation(LinearLayout.HORIZONTAL);
         handContainer.setGravity(Gravity.CENTER_VERTICAL);
-        scroll.addView(handContainer);
-        bottomStrip.addView(scroll, scLp);
+        handScroll.addView(handContainer);
+        bottomBar.addView(handScroll, hsLp);
 
-        LinearLayout ctrlCol = new LinearLayout(this);
-        ctrlCol.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout actionColumn = new LinearLayout(this);
+        actionColumn.setOrientation(LinearLayout.VERTICAL);
 
-        btnDrawOrPass = makeActionButton("اسحب", ACCENT_AMBER);
+        btnDrawOrPass = makeLuxuryButton("اسحب", BTN_AMBER);
         btnDrawOrPass.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 onDrawOrPassClicked();
             }
         });
-        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(dp(84), dp(27));
-        dLp.bottomMargin = dp(4);
-        ctrlCol.addView(btnDrawOrPass, dLp);
+        LinearLayout.LayoutParams drLp = new LinearLayout.LayoutParams(dp(88), dp(29));
+        drLp.bottomMargin = dp(4);
+        actionColumn.addView(btnDrawOrPass, drLp);
 
-        Button btnNew = makeActionButton("جولة جديدة", ACCENT_RED);
-        btnNew.setOnClickListener(new View.OnClickListener() {
+        Button btnNewRound = makeLuxuryButton("جولة جديدة", BTN_RED);
+        btnNewRound.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 startNewRound();
             }
         });
-        ctrlCol.addView(btnNew, new LinearLayout.LayoutParams(dp(84), dp(27)));
+        actionColumn.addView(btnNewRound, new LinearLayout.LayoutParams(dp(88), dp(29)));
 
-        bottomStrip.addView(ctrlCol);
+        bottomBar.addView(actionColumn);
 
-        LinearLayout.LayoutParams botLp = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams botParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        botLp.weight = 0f;
-        root.addView(bottomStrip, botLp);
+        botParams.weight = 0f;
+        root.addView(bottomBar, botParams);
     }
 
     private void startNewRound() {
@@ -307,6 +310,9 @@ public class MainActivity extends Activity {
         roundOver = false;
         pendingTileIndex = -1;
         sideChoiceBar.setVisibility(View.GONE);
+        if (tableView != null) {
+            tableView.resetPan();
+        }
 
         for (int i = 0; i <= 6; i++) {
             for (int j = i; j <= 6; j++) {
@@ -466,7 +472,7 @@ public class MainActivity extends Activity {
             public void run() {
                 runBotTurn();
             }
-        }, 500);
+        }, 480);
     }
 
     private void runBotTurn() {
@@ -614,8 +620,7 @@ public class MainActivity extends Activity {
     }
 
     private void refreshUI() {
-        tvScoreboard.setText("أنت: " + playerScore + "  |  روبوت: " + botScore
-                + "  •  كروت: " + playerHand.size() + "/" + botHand.size()
+        tvScores.setText("أنت: " + playerScore + "  |  روبوت: " + botScore
                 + "  •  سحب: " + boneyard.size());
 
         if (roundOver) {
@@ -636,7 +641,7 @@ public class MainActivity extends Activity {
         }
 
         refreshHandViews();
-        stageView.invalidate();
+        tableView.invalidate();
     }
 
     private void refreshHandViews() {
@@ -648,7 +653,7 @@ public class MainActivity extends Activity {
                     && (chain.isEmpty() || t.matches(leftEnd) || t.matches(rightEnd));
             boolean isSelected = (idx == pendingTileIndex);
 
-            HandTileView hv = new HandTileView(this, t.a, t.b, playable, isSelected);
+            LuxuryHandTile hv = new LuxuryHandTile(this, t.a, t.b, playable, isSelected);
             hv.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -656,8 +661,8 @@ public class MainActivity extends Activity {
                 }
             });
 
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(38), dp(54));
-            if (i > 0) lp.leftMargin = dp(5);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(58));
+            if (i > 0) lp.leftMargin = dp(6);
             handContainer.addView(hv, lp);
         }
     }
@@ -666,42 +671,47 @@ public class MainActivity extends Activity {
         if (tvStatus != null) tvStatus.setText(s);
     }
 
-    private Button makeActionButton(String text, int bgColor) {
+    private Button makeLuxuryButton(String text, int bgColor) {
         Button b = new Button(this);
         b.setText(text);
-        b.setTextColor(Color.WHITE);
+        b.setTextColor(TEXT_BRIGHT);
         b.setTextSize(10);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setPadding(dp(2), 0, dp(2), 0);
         b.setAllCaps(false);
         b.setTextDirection(View.TEXT_DIRECTION_RTL);
-        b.setBackground(makeRounded(bgColor, 0xFF93C5FD, 7, 1));
+        b.setBackground(makePanelDrawable(bgColor, 0xFF93C5FD, 7));
         return b;
     }
 
-    private GradientDrawable makeRounded(int fill, int stroke, int radDp, int strokeDp) {
+    private GradientDrawable makePanelDrawable(int fill, int stroke, int radDp) {
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(fill);
         gd.setCornerRadius(dp(radDp));
-        gd.setStroke(dp(strokeDp), stroke);
+        gd.setStroke(dp(1), stroke);
         return gd;
     }
 
-    private class HandTileView extends View {
+    private class LuxuryHandTile extends View {
         private final int a;
         private final int b;
         private final boolean playable;
         private final boolean selected;
-        private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pBody = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint pStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pDivider = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint pPip = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        HandTileView(Activity ctx, int a, int b, boolean playable, boolean selected) {
+        LuxuryHandTile(Activity ctx, int a, int b, boolean playable, boolean selected) {
             super(ctx);
             this.a = a;
             this.b = b;
             this.playable = playable;
             this.selected = selected;
+            pShadow.setColor(0x66000000);
+            pDivider.setColor(0xFF334155);
+            pDivider.setStrokeWidth(dpFloat(1.4f));
         }
 
         @Override
@@ -709,15 +719,18 @@ public class MainActivity extends Activity {
             super.onDraw(canvas);
             float w = getWidth();
             float h = getHeight();
-            RectF r = new RectF(2, 2, w - 2, h - 2);
 
-            pFill.setColor(playable ? 0xFFF8FAFC : 0xFF94A3B8);
-            canvas.drawRoundRect(r, dpFloat(5f), dpFloat(5f), pFill);
+            RectF sh = new RectF(dpFloat(3f), dpFloat(4f), w - dpFloat(1f), h - dpFloat(1f));
+            canvas.drawRoundRect(sh, dpFloat(6f), dpFloat(6f), pShadow);
+
+            RectF r = new RectF(dpFloat(2f), dpFloat(2f), w - dpFloat(2f), h - dpFloat(3f));
+            pBody.setColor(playable ? 0xFFFDFEFE : 0xFF94A3B8);
+            canvas.drawRoundRect(r, dpFloat(6f), dpFloat(6f), pBody);
 
             pStroke.setStyle(Paint.Style.STROKE);
             if (selected) {
                 pStroke.setColor(0xFF38BDF8);
-                pStroke.setStrokeWidth(dpFloat(2.5f));
+                pStroke.setStrokeWidth(dpFloat(2.6f));
             } else if (playable) {
                 pStroke.setColor(0xFF22C55E);
                 pStroke.setStrokeWidth(dpFloat(2f));
@@ -725,14 +738,13 @@ public class MainActivity extends Activity {
                 pStroke.setColor(0xFF475569);
                 pStroke.setStrokeWidth(dpFloat(1f));
             }
-            canvas.drawRoundRect(r, dpFloat(5f), dpFloat(5f), pStroke);
+            canvas.drawRoundRect(r, dpFloat(6f), dpFloat(6f), pStroke);
 
-            pPip.setColor(0xFF1E293B);
-            pPip.setStrokeWidth(dpFloat(1.4f));
-            canvas.drawLine(dpFloat(4f), h / 2f, w - dpFloat(4f), h / 2f, pPip);
+            float midY = r.top + r.height() / 2f;
+            canvas.drawLine(r.left + dpFloat(5f), midY, r.right - dpFloat(5f), midY, pDivider);
 
-            drawHalfPips(canvas, a, 0, 0, w, h / 2f);
-            drawHalfPips(canvas, b, 0, h / 2f, w, h / 2f);
+            drawHalfPips(canvas, a, r.left, r.top, r.width(), r.height() / 2f);
+            drawHalfPips(canvas, b, r.left, midY, r.width(), r.height() / 2f);
         }
 
         private void drawHalfPips(Canvas c, int val, float x, float y, float w, float h) {
@@ -760,49 +772,69 @@ public class MainActivity extends Activity {
         }
     }
 
-    // طاولة اللعب بالخلفية الزرقاء والأفاتارات وسلسلة الكروت
-    private class DominoStageView extends View {
+    // طاولة فخمة بسلسلة مستقيمة ومنسقة وبدون أي تعويج
+    private class LuxuryTableView extends View {
         private final Paint pBg = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint pGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pCenterGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pFeltLine = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint pBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint pTile = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint pTileBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pDivider = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint pPip = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint pAvatarBg = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint pAvatarRing = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint pText = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pCardBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pCardRing = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pLabel = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         private float panX = 0f;
+        private float panY = 0f;
         private float lastX = 0f;
+        private float lastY = 0f;
 
-        DominoStageView(Activity ctx) {
+        LuxuryTableView(Activity ctx) {
             super(ctx);
-            pBorder.setColor(PANEL_BORDER);
+            pFeltLine.setColor(0x1893C5FD);
+            pFeltLine.setStyle(Paint.Style.STROKE);
+            pFeltLine.setStrokeWidth(dpFloat(1f));
+
+            pBorder.setColor(GLASS_BORDER);
             pBorder.setStyle(Paint.Style.STROKE);
             pBorder.setStrokeWidth(dpFloat(1.5f));
 
-            pTile.setColor(0xFFF8FAFC);
+            pShadow.setColor(0x66000000);
+            pTile.setColor(0xFFFDFEFE);
             pTileBorder.setColor(0xFF0F172A);
             pTileBorder.setStyle(Paint.Style.STROKE);
             pTileBorder.setStrokeWidth(dpFloat(1.6f));
 
-            pAvatarRing.setStyle(Paint.Style.STROKE);
-            pAvatarRing.setStrokeWidth(dpFloat(2.5f));
+            pDivider.setColor(0xFF334155);
+            pDivider.setStrokeWidth(dpFloat(1.3f));
 
-            pText.setColor(TEXT_MAIN);
-            pText.setTextSize(dpFloat(10f));
-            pText.setTypeface(Typeface.DEFAULT_BOLD);
-            pText.setTextAlign(Paint.Align.CENTER);
+            pCardRing.setStyle(Paint.Style.STROKE);
+            pCardRing.setStrokeWidth(dpFloat(2f));
+
+            pLabel.setTypeface(Typeface.DEFAULT_BOLD);
+            pLabel.setTextAlign(Paint.Align.CENTER);
+        }
+
+        void resetPan() {
+            panX = 0f;
+            panY = 0f;
+            invalidate();
         }
 
         @Override
         public boolean onTouchEvent(MotionEvent event) {
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
                 lastX = event.getX();
+                lastY = event.getY();
                 return true;
             } else if (event.getAction() == MotionEvent.ACTION_MOVE) {
                 panX += (event.getX() - lastX);
+                panY += (event.getY() - lastY);
                 lastX = event.getX();
+                lastY = event.getY();
                 invalidate();
                 return true;
             }
@@ -816,34 +848,41 @@ public class MainActivity extends Activity {
             float h = getHeight();
             if (w <= 0 || h <= 0) return;
 
-            LinearGradient grad = new LinearGradient(0, 0, 0, h,
-                    new int[]{NAVY_MID, NAVY_DARK, 0xFF030814},
-                    new float[]{0f, 0.55f, 1f},
+            LinearGradient bgGrad = new LinearGradient(0, 0, 0, h,
+                    new int[]{ROYAL_MID, ROYAL_DARK, 0xFF020712},
+                    new float[]{0f, 0.6f, 1f},
                     Shader.TileMode.CLAMP);
-            pBg.setShader(grad);
+            pBg.setShader(bgGrad);
 
-            RectF box = new RectF(1, 1, w - 1, h - 1);
-            canvas.drawRoundRect(box, dpFloat(10f), dpFloat(10f), pBg);
+            RectF tableRect = new RectF(1, 1, w - 1, h - 1);
+            canvas.drawRoundRect(tableRect, dpFloat(11f), dpFloat(11f), pBg);
 
-            pGlow.setColor(NAVY_GLOW);
-            pGlow.setAlpha(45);
-            canvas.drawCircle(w / 2f, h / 2f, Math.min(w, h) * 0.42f, pGlow);
-            canvas.drawRoundRect(box, dpFloat(10f), dpFloat(10f), pBorder);
+            RadialGradient glow = new RadialGradient(
+                    w / 2f, h / 2f, Math.max(w, h) * 0.42f,
+                    new int[]{0x382563EB, 0x00030B1C},
+                    null,
+                    Shader.TileMode.CLAMP);
+            pCenterGlow.setShader(glow);
+            canvas.drawRoundRect(tableRect, dpFloat(11f), dpFloat(11f), pCenterGlow);
 
-            // رسم أفاتار الروبوت أعلى الطاولة وأفاتار اللاعب أسفل الطاولة
-            drawPlayerBadge(canvas, w * 0.5f, dpFloat(24f), "BOT", !playerTurn && !roundOver, 0xFF7C3AED);
-            drawPlayerBadge(canvas, w * 0.14f, h - dpFloat(24f), "YOU", playerTurn && !roundOver, 0xFF2563EB);
+            // خط منتصف الطاولة الخفيف
+            canvas.drawLine(dpFloat(18f), h / 2f, w - dpFloat(18f), h / 2f, pFeltLine);
+            canvas.drawRoundRect(tableRect, dpFloat(11f), dpFloat(11f), pBorder);
 
-            if (!chain.isEmpty()) {
-                pText.setColor(TEXT_MUTED);
-                canvas.drawText("[" + leftEnd + "]  ◄  سلسلة الطاولة  ►  [" + rightEnd + "]",
-                        w - dpFloat(95f), h - dpFloat(14f), pText);
-            } else {
-                pText.setColor(TEXT_MUTED);
-                canvas.drawText("اختر كرتاً من الأسفل لبدء اللعب على الطاولة", w / 2f, h / 2f, pText);
+            // بطاقات اللاعبين (BOT في الأعلى و YOU في الأسفل)
+            drawPlayerPill(canvas, w / 2f, dpFloat(18f),
+                    "BOT  (" + botHand.size() + ")", !playerTurn && !roundOver, 0xFF5B21B6);
+            drawPlayerPill(canvas, dpFloat(62f), h - dpFloat(18f),
+                    "YOU  (" + playerHand.size() + ")", playerTurn && !roundOver, 0xFF1E40AF);
+
+            if (chain.isEmpty()) {
+                pLabel.setColor(TEXT_SOFT);
+                pLabel.setTextSize(dpFloat(12f));
+                canvas.drawText("اختر كرتاً لبدء الجولة على الطاولة", w / 2f, h / 2f + dpFloat(4f), pLabel);
                 return;
             }
 
+            // رسم السلسلة بخط مستقيم ومنسق بدون أي تعويج
             float unitW = dpFloat(28f);
             float unitH = dpFloat(52f);
             float gap = dpFloat(4f);
@@ -852,56 +891,70 @@ public class MainActivity extends Activity {
                 totalW += (pt.isDouble() ? unitW : unitH) + gap;
             }
 
-            float maxPan = Math.max(dpFloat(20f), (totalW - w) / 2f + dpFloat(40f));
-            if (panX > maxPan) panX = maxPan;
-            if (panX < -maxPan) panX = -maxPan;
+            float maxPanX = Math.max(dpFloat(24f), (totalW - w) / 2f + dpFloat(45f));
+            if (panX > maxPanX) panX = maxPanX;
+            if (panX < -maxPanX) panX = -maxPanX;
+
+            float maxPanY = dpFloat(36f);
+            if (panY > maxPanY) panY = maxPanY;
+            if (panY < -maxPanY) panY = -maxPanY;
 
             float startX = (w - totalW) / 2f + panX;
-            float baseY = h / 2f;
+            float centerY = h / 2f + panY;
 
             for (int i = 0; i < chain.size(); i++) {
                 PlayedTile pt = chain.get(i);
                 boolean dbl = pt.isDouble();
                 float tw = dbl ? unitW : unitH;
                 float th = dbl ? unitH : unitW;
+                float top = centerY - th / 2f;
 
-                // انعطاف خفيف متناوب لتوزيع الكروت بشكل حيوي داخل الطاولة العريضة
-                float offsetY = ((i % 4 == 1) ? -dpFloat(8f) : ((i % 4 == 3) ? dpFloat(8f) : 0f));
-                float top = baseY + offsetY - th / 2f;
+                RectF shadow = new RectF(startX + dpFloat(2f), top + dpFloat(3f),
+                        startX + tw + dpFloat(2f), top + th + dpFloat(3f));
+                canvas.drawRoundRect(shadow, dpFloat(4f), dpFloat(4f), pShadow);
 
-                RectF r = new RectF(startX, top, startX + tw, top + th);
-                canvas.drawRoundRect(r, dpFloat(4f), dpFloat(4f), pTile);
-                canvas.drawRoundRect(r, dpFloat(4f), dpFloat(4f), pTileBorder);
+                RectF rect = new RectF(startX, top, startX + tw, top + th);
+                canvas.drawRoundRect(rect, dpFloat(4f), dpFloat(4f), pTile);
+                canvas.drawRoundRect(rect, dpFloat(4f), dpFloat(4f), pTileBorder);
 
-                pPip.setColor(0xFF1E293B);
-                pPip.setStrokeWidth(dpFloat(1.3f));
                 if (dbl) {
                     float midY = top + th / 2f;
-                    canvas.drawLine(startX + dpFloat(3f), midY, startX + tw - dpFloat(3f), midY, pPip);
+                    canvas.drawLine(startX + dpFloat(3f), midY, startX + tw - dpFloat(3f), midY, pDivider);
                     drawBoardPips(canvas, pt.left, startX, top, tw, th / 2f);
                     drawBoardPips(canvas, pt.right, startX, midY, tw, th / 2f);
                 } else {
                     float midX = startX + tw / 2f;
-                    canvas.drawLine(midX, top + dpFloat(3f), midX, top + th - dpFloat(3f), pPip);
+                    canvas.drawLine(midX, top + dpFloat(3f), midX, top + th - dpFloat(3f), pDivider);
                     drawBoardPips(canvas, pt.left, startX, top, tw / 2f, th);
                     drawBoardPips(canvas, pt.right, midX, top, tw / 2f, th);
                 }
 
                 startX += tw + gap;
             }
+
+            // مؤشر الأطراف في الزاوية السفلية اليمنى
+            pLabel.setColor(TEXT_SOFT);
+            pLabel.setTextSize(dpFloat(10f));
+            pLabel.setTextAlign(Paint.Align.RIGHT);
+            canvas.drawText("الأطراف: [" + leftEnd + "]  ◄──►  [" + rightEnd + "]",
+                    w - dpFloat(14f), h - dpFloat(14f), pLabel);
+            pLabel.setTextAlign(Paint.Align.CENTER);
         }
 
-        private void drawPlayerBadge(Canvas c, float cx, float cy, String tag, boolean active, int fillColor) {
-            float rad = dpFloat(15f);
-            pAvatarBg.setColor(fillColor);
-            c.drawCircle(cx, cy, rad, pAvatarBg);
+        private void drawPlayerPill(Canvas c, float cx, float cy, String title, boolean active, int bgColor) {
+            float pw = dpFloat(84f);
+            float ph = dpFloat(22f);
+            RectF pill = new RectF(cx - pw / 2f, cy - ph / 2f, cx + pw / 2f, cy + ph / 2f);
 
-            pAvatarRing.setColor(active ? 0xFFFACC15 : 0xFF60A5FA);
-            c.drawCircle(cx, cy, rad + dpFloat(2f), pAvatarRing);
+            pCardBg.setColor(bgColor);
+            c.drawRoundRect(pill, dpFloat(11f), dpFloat(11f), pCardBg);
 
-            pText.setColor(Color.WHITE);
-            pText.setTextSize(dpFloat(9f));
-            c.drawText(tag, cx, cy + dpFloat(3f), pText);
+            pCardRing.setColor(active ? GOLD_ACTIVE : 0xFF60A5FA);
+            c.drawRoundRect(pill, dpFloat(11f), dpFloat(11f), pCardRing);
+
+            pLabel.setColor(TEXT_BRIGHT);
+            pLabel.setTextSize(dpFloat(9.5f));
+            c.drawText(title, cx, cy + dpFloat(3.2f), pLabel);
         }
 
         private void drawBoardPips(Canvas c, int val, float x, float y, float w, float h) {
